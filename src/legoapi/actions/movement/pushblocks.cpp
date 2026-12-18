@@ -1521,10 +1521,11 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
                     heights[i] = support[i];
         }
         NUVEC *pos = p->position;
-        if ((p->ground_height - 0.01f > heights[0] && p->ground_height - 0.01f > heights[1] &&
-             p->ground_height - 0.01f > heights[2] && p->ground_height - 0.01f > heights[3]) ||
-            (heights[0] > p->ground_height + 0.01f && heights[1] > p->ground_height + 0.01f &&
-             heights[2] > p->ground_height + 0.01f && heights[3] > p->ground_height + 0.01f)) {
+        bool resettle = (p->ground_height - 0.01f > heights[0] && p->ground_height - 0.01f > heights[1] &&
+                         p->ground_height - 0.01f > heights[2] && p->ground_height - 0.01f > heights[3]) ||
+                        (heights[0] > p->ground_height + 0.01f && heights[1] > p->ground_height + 0.01f &&
+                         heights[2] > p->ground_height + 0.01f && heights[3] > p->ground_height + 0.01f);
+        if (resettle) {
             f32 height = ((heights[0] + heights[1]) + heights[2] + heights[3]) * 0.25f + 0.01f;
             f32 offset = (pos->y + p->bounds_min.y) - height;
             p->ground_height = height;
