@@ -23579,7 +23579,7 @@ void edanimDoInput(nupad_s *pad) {
                 edanim_nearest_param_id = edanimParamCreate(edanim_nearest);
             }
         }
-        if (pad->digital_buttons & 0x20 != 0) {
+        if ((pad->digital_buttons & 0x20) != 0) {
             if (edanim_particle_mode != 0 && edanim_nearest_particle != -1) {
                 edanimParticlePlace(edanim_nearest_particle, &edanim_cam_pos);
             } else if (edanim_nearest_sound != -1 && edanim_sound_mode != 0) {

@@ -793,10 +793,10 @@ void PodRaceUpdate(WORLDINFO_s *world, float dt) {
         PodRace->prev_lap_display = podrace_netpacket->available_time;
         Lap = podrace_netpacket->lap;
     }
-    float old_countdown = PodRace->lap_countdown;
-    if (old_countdown > 0.0f) {
-        avg_currentspeed_mul = 0.0f;
+    if (PodRace->lap_countdown > 0.0f) {
+        float old_countdown = PodRace->lap_countdown;
         PodRace->lap_display = PodRace->prev_lap_display;
+        avg_currentspeed_mul = 0.0f;
         if (Player[0] != NULL && Player[0]->apiobj.player_controlled)
             Player[0]->current_speed_mul = 0.0f;
         if (Player[1] != NULL && Player[1]->apiobj.player_controlled)
@@ -826,8 +826,10 @@ void PodRaceUpdate(WORLDINFO_s *world, float dt) {
                 ++PodRace->lap_attempts;
                 if (PodRace->prev_lap_display < PodRace->max_lap_time && PodRace->lap_attempts_per_increment != 0 &&
                     PodRace->lap_attempts % PodRace->lap_attempts_per_increment == 0) {
-                    float time = PodRace->prev_lap_display + PodRace->lap_time_increment;
-                    PodRace->prev_lap_display = MIN(PodRace->max_lap_time, time);
+                    PodRace->prev_lap_display += PodRace->lap_time_increment;
+                    if (PodRace->prev_lap_display > PodRace->max_lap_time) {
+                        PodRace->prev_lap_display = PodRace->max_lap_time;
+                    }
                 }
             }
         }
@@ -847,12 +849,11 @@ void PodRaceUpdate(WORLDINFO_s *world, float dt) {
             _vuv_s direction = {pod->previous_position.x - pod->matrix.m30, pod->previous_position.y - pod->matrix.m31,
                                 pod->previous_position.z - pod->matrix.m32, 0.0f};
             float length_sq = direction.x * direction.x + direction.y * direction.y + direction.z * direction.z;
-            if (pod->start < 1.0f) {
-                float dot =
-                    direction.x * pod->matrix.m20 + direction.y * pod->matrix.m21 + direction.z * pod->matrix.m22;
-                while (length_sq < 1.0f || (dot < 0.0f)) {
+            float dot = direction.x * pod->matrix.m20 + direction.y * pod->matrix.m21 + direction.z * pod->matrix.m22;
+            if (!(pod->start >= 1.0f)) {
+                while (length_sq < 1.0f || dot < 0.0f) {
                     pod->start += PODRACE_SPLINEINC;
-                    if (!(pod->start <= 1.0f)) {
+                    if (pod->start > 1.0f) {
                         pod->start = 1.0f;
                         break;
                     }
@@ -865,26 +866,33 @@ void PodRaceUpdate(WORLDINFO_s *world, float dt) {
                 }
             }
             float length = NuFsqrt(length_sq);
-            if ((pod->start >= 1.0f) || length != 0.0f) {
-                if (pod->start < 1.0f) {
-                    float ratio = PodRace->mushroom_timer / PodRace->prev_lap_display;
-                    if (ratio > 1.0f)
-                        ratio = 1.0f;
-                    float speed = pod->speed;
-                    if (WORLD->current_level == PODRACEB_LDATA && Lap == 1) {
-                        speed /= 0.995f;
-                        if (ratio < 0.01f)
-                            speed = speed * ratio / 0.01f;
-                        else
-                            speed = speed * 1.5f - (ratio - 0.01f) * speed;
-                    } else {
-                        speed = 1.5f * speed - ratio * speed;
-                    }
-                    speed /= length;
-                    pod->previous_axis.x = direction.x * speed;
-                    pod->previous_axis.y = direction.y * speed;
-                    pod->previous_axis.z = direction.z * speed;
+            if (pod->start >= 1.0f) {
+                direction.x = pod->previous_axis.x * FRAMETIME;
+                direction.y = pod->previous_axis.y * FRAMETIME;
+                direction.z = pod->previous_axis.z * FRAMETIME;
+                pod->matrix.m30 += direction.x;
+                pod->matrix.m31 += direction.y;
+                pod->matrix.m32 += direction.z;
+                RacePodAlign(pod, &direction, length / 5.0f);
+                pod->previous_displacement = direction;
+            } else if (length != 0.0f) {
+                float ratio = PodRace->mushroom_timer / PodRace->prev_lap_display;
+                float speed = pod->speed;
+                if (ratio > 1.0f)
+                    ratio = 1.0f;
+                if (WORLD->current_level == PODRACEB_LDATA && Lap == 1) {
+                    speed /= 0.995f;
+                    if (ratio < 0.01f)
+                        speed = speed * ratio / 0.01f;
+                    else
+                        speed = speed * 1.5f - (ratio - 0.01f) * speed;
+                } else {
+                    speed = 1.5f * speed - ratio * speed;
                 }
+                speed /= length;
+                pod->previous_axis.x = direction.x * speed;
+                pod->previous_axis.y = direction.y * speed;
+                pod->previous_axis.z = direction.z * speed;
                 direction.x = pod->previous_axis.x * FRAMETIME;
                 direction.y = pod->previous_axis.y * FRAMETIME;
                 direction.z = pod->previous_axis.z * FRAMETIME;
@@ -965,7 +973,11 @@ void PodRaceUpdate(WORLDINFO_s *world, float dt) {
                                       (Player[1] != NULL && Player[1]->apiobj.field_0x287 != 0))) {
         PodRace->flags |= 1;
         char reason[0xc8];
-        NuStrCpy(reason, (PodRace->flags & 2) == 0 ? "EP1_PODRACE_PODEXPLODE" : "Ep1_PodRace_OutOfTime");
+        if ((PodRace->flags & 2) != 0) {
+            NuStrCpy(reason, "Ep1_PodRace_OutOfTime");
+        } else {
+            NuStrCpy(reason, "EP1_PODRACE_PODEXPLODE");
+        }
         ResetLevel(world, reason, 1);
     }
     if (netclient == 0) {

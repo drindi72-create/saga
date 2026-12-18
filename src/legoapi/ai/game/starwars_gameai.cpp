@@ -532,190 +532,188 @@ i32 StarWars_PrepareJump(AIPACKET_s *packet, APIOBJECT_s *object, i32 checks) {
     if ((owner->field_0xf03 & 0x40) != 0) {
         return StarWars_PrepareBigJump(packet, object, checks);
     }
-    u32 flags = packet->path_info.connection->traversal_flags[packet->path_info.direction];
-    u32 capabilities = packet->capabilities;
-    if ((packet->path_info.flags & 1) == 0) {
-        packet->path_connection_state = 0;
-        return 0;
-    }
-    u8 source_index = packet->path_info.connection->node_indices[packet->path_info.direction];
-    i32 destination_index = packet->path_info.connection->node_indices[packet->path_info.direction == 0];
-    AIPATHNODE *nodes = packet->path_info.path->nodes;
-    AIPATHNODE *destination = &nodes[destination_index];
+    u32 flags = packet->path_info.connection->traversal_flags[packet->path_info.direction] & packet->capabilities;
+    i32 destination_index = 0;
+    AIPATHNODE *source = NULL;
+    AIPATHNODE *destination = NULL;
     NUVEC offset;
-    if (NuVecXZDistSqr(&object->position, &destination->position, &offset) < destination->radius_squared) {
-        packet->path_connection_state = 0;
-        return 0;
-    }
-    AIPATHCNX *connection = packet->path_info.connection;
-    AIPATHNODE *source = &nodes[source_index];
-    const bool skip_to_destination =
-        (connection->traversal_flags[packet->path_info.direction] & 0x200) == 0 &&
-        packet->inside_path_node != destination_index &&
-        ((packet->path_info.path->previous_inside_node_bits[destination_index >> 3] >> (destination_index & 7)) & 1) !=
-            0;
-    if (skip_to_destination) {
-        if (TryToTeleportToNextNode(owner, destination, 0) != 0) {
-            return 1;
-        }
-        packet->path_connection_state = 1;
-        connection = packet->path_info.connection;
-    } else if (packet->path_connection_state == 0) {
-        f32 distance = connection->horizontal_distance * packet->path_info.dist;
-        packet->path_connection_state = 1;
-        if (packet->path_info.direction != 0) {
-            if (source->radius > distance) {
-                packet->path_connection_state = 0;
-                return 0;
-            }
-        } else if (distance > connection->horizontal_distance - destination->radius) {
-            packet->path_connection_state = 0;
-            return 0;
-        }
-    }
-    offset.x = destination->position.x - source->position.x;
-    offset.y = 0.0f;
-    offset.z = destination->position.z - source->position.z;
-    f32 radius = source->radius;
-    if (!(radius >= 0.0f)) {
-        radius = 0.0f;
-    }
-    NuVecScale(&offset, &offset, radius / connection->horizontal_distance);
-    NuVecAdd(&packet->movement_destination, &source->position, &offset);
-    f32 distance = NuVecXZDistSqr(&object->position, &packet->movement_destination, &offset);
-    i32 ready = 0;
-    if (checks != 0 && (!(ai_moveradius * ai_moveradius <= distance) || owner->apiobj.respawn_timer > jump_stuck_time ||
-                        owner->character_context == 0x44)) {
-        ready = 1;
-        packet->movement_destination = object->position;
-    }
-    packet->movement_stopping_distance = 0.0f;
-    f32 jump_distance = ((flags & capabilities) & 0x20) != 0 ? 1.5f : (((flags & capabilities) & 2) != 0 ? 1.2f : 0.8f);
-    connection = packet->path_info.connection;
-    u32 direction = packet->path_info.direction;
-    flags = connection->traversal_flags[direction];
-    if ((flags & 0x800) != 0) {
-        packet->path_connection_state = 1;
-        packet->runtime_flags |= 0x80;
-    }
-    switch (packet->path_connection_state) {
-        case 1:
-            if (ready != 0) {
-                const u32 connection_flags = connection->traversal_flags[direction];
-                const u32 node = destination_index;
-                const bool skip_ahead =
-                    (connection_flags & 0x200) == 0 && packet->inside_path_node != destination_index &&
-                    ((packet->path_info.path->previous_inside_node_bits[node / 8] >> (node % 8)) & 1) != 0;
-                if (skip_ahead) {
-                    if (TryToTeleportToNextNode(owner, destination, 0) != 0) {
-                        return 1;
-                    }
-                } else if ((connection_flags & 0x800) == 0) {
-                    if ((connection_flags & 0x400) != 0 ||
-                        ((destination->runtime_flags | source->runtime_flags) & 2) == 0 ||
-                        NuSpecialCompare(&source->special_handle, &destination->special_handle) != 0) {
-                        packet->path_connection_state = 4;
-                    } else {
-                        packet->path_connection_state = 2;
-                    }
-                }
-            }
-            break;
-        case 2:
-            if ((flags & 0x400) != 0) {
-                packet->path_connection_state = 4;
-            } else {
-                distance = NuVecDist(&object->position, &destination->position, &offset);
-                if (((destination->runtime_flags | source->runtime_flags) & 2) == 0 ||
-                    distance - destination->radius > jump_distance) {
-                    packet->path_connection_state = 3;
-                    if ((destination->runtime_flags & 2) == 0)
-                        owner->jump_destination_distance = distance;
-                    else
-                        owner->jump_destination_distance = 0.0f;
-                }
-            }
-            break;
-        case 3:
-            if ((flags & 0x400) != 0) {
-                packet->path_connection_state = 4;
-            } else {
-                distance = NuVecDist(&object->position, &destination->position, &offset);
-                if (((destination->runtime_flags | source->runtime_flags) & 2) == 0) {
-                    owner->jump_destination_distance = 0.0f;
-                } else if (!(jump_distance > distance - destination->radius)) {
-                    break;
-                }
-                if (!(distance > owner->jump_destination_distance)) {
-                    owner->jump_destination_distance = distance;
-                } else {
-                    packet->path_connection_state = 4;
-                    owner->jump_destination_distance = 0.0f;
-                }
-            }
-            break;
-        case 4:
-            if ((flags & 0x22) != 0) {
-                if (0.0f >= owner->jump_reentry_timer) {
-                    packet->path_connection_state = 5;
-                    owner->field_0xef9 |= 0x10;
-                }
-                break;
-            }
-            packet->path_connection_state = 5;
-            owner->field_0xef9 &= ~0x10;
-            // Single jumps immediately enter the launch state.
-        case 5:
-            if (TryToTeleportToNextNode(owner, destination, 0) != 0) {
-                return 1;
-            }
-            connection = packet->path_info.connection;
-            if ((connection->traversal_flags[packet->path_info.direction] & 0x200) == 0) {
-                GameObject_s *other = Obj;
-                auto packet_mover_height = packet->mover_height;
-                for (i32 index = 0; index < HIGHGAMEOBJECT; ++index, ++other) {
-                    if ((other->apiobj.object_flags & 1) == 0 || other == owner ||
-                        (other->apiobj.object_flags & 0x1000) == 0 || other->apiobj.field_0x287 != 0) {
-                        continue;
-                    }
-                    if (other != player && other->ai.path_info.connection == packet->path_info.connection &&
-                        other->ai.special_move_node == NULL &&
-                        other->ai.path_connection_state < packet->path_connection_state) {
-                        continue;
-                    }
-                    f32 height = destination->position.y;
-                    f32 tolerance = 0.5f * ai_moveradius;
-                    if (owner->apiobj.collision_min.y > height + tolerance) {
-                        if (other->apiobj.collision_min.y > height + tolerance) {
-                            continue;
-                        }
-                    } else if (height - tolerance > owner->apiobj.collision_min.y &&
-                               height - tolerance > other->apiobj.collision_min.y) {
-                        continue;
-                    }
-                    f32 clearance = other->ai.mover_height + other->ai.mover_height + packet_mover_height;
-                    offset.x = other->apiobj.position.x - destination->position.x;
-                    if (!(clearance > offset.x && offset.x > -clearance)) {
-                        continue;
-                    }
-                    offset.z = other->apiobj.position.z - destination->position.z;
-                    if (!(clearance > offset.z) || !(other->apiobj.collision_max.y >= height) ||
-                        !(height + owner->apiobj.scaled_height >= other->apiobj.collision_min.y)) {
-                        continue;
-                    }
-                    if (clearance * clearance <= offset.x * offset.x + offset.z * offset.z)
-                        continue;
-                    packet->path_connection_state = 1;
-                    object->collision_priority |= 0x2000;
+    if ((packet->path_info.flags & 1) != 0) {
+        source = &packet->path_info.path->nodes[packet->path_info.connection->node_indices[packet->path_info.direction]];
+        destination_index = packet->path_info.connection->node_indices[packet->path_info.direction == 0];
+        destination = &packet->path_info.path->nodes[destination_index];
+        if (!(NuVecXZDistSqr(&object->position, &destination->position, &offset) < destination->radius_squared)) {
+            if ((packet->path_info.connection->traversal_flags[packet->path_info.direction] & 0x200) == 0 &&
+                packet->inside_path_node != destination_index &&
+                ((packet->path_info.path->previous_inside_node_bits[destination_index >> 3] >>
+                  (destination_index & 7)) &
+                 1) != 0) {
+                if (TryToTeleportToNextNode(owner, destination, 0) != 0) {
                     return 1;
                 }
+                packet->path_connection_state = 1;
+            } else if (packet->path_connection_state == 0) {
+                f32 distance = packet->path_info.connection->horizontal_distance * packet->path_info.dist;
+                packet->path_connection_state = 1;
+                if (packet->path_info.direction != 0) {
+                    if (distance < source->radius) {
+                        packet->path_connection_state = 0;
+                    }
+                } else if (distance > packet->path_info.connection->horizontal_distance - destination->radius) {
+                    packet->path_connection_state = 0;
+                }
             }
-            SetSpecialMove(owner, destination, NULL, 1);
-            owner->pad_gamepad->buttons_pressed |= GAMEPAD_JUMP;
-            break;
+        } else {
+            packet->path_connection_state = 0;
+        }
+    } else {
+        packet->path_connection_state = 0;
     }
-    object->collision_priority |= 0x2000;
-    return 1;
+    if (packet->path_connection_state != 0) {
+        offset.x = destination->position.x - source->position.x;
+        offset.y = 0.0f;
+        offset.z = destination->position.z - source->position.z;
+        f32 radius = source->radius;
+        if (radius < 0.0f) {
+            radius = 0.0f;
+        }
+        NuVecScale(&offset, &offset, radius / packet->path_info.connection->horizontal_distance);
+        NuVecAdd(&packet->movement_destination, &source->position, &offset);
+        f32 distance = NuVecXZDistSqr(&object->position, &packet->movement_destination, &offset);
+        i32 ready = 0;
+        if (checks != 0 && (distance < ai_moveradius * ai_moveradius || owner->apiobj.respawn_timer > jump_stuck_time ||
+                            owner->character_context == 0x44)) {
+            ready = 1;
+            packet->movement_destination = object->position;
+        }
+        packet->movement_stopping_distance = 0.0f;
+        f32 jump_distance = (flags & 0x20) != 0 ? 1.5f : ((flags & 2) != 0 ? 1.2f : 0.8f);
+        AIPATHCNX *connection = packet->path_info.connection;
+        u32 direction = packet->path_info.direction;
+        if ((connection->traversal_flags[direction] & 0x800) != 0) {
+            packet->runtime_flags |= 0x80;
+            packet->path_connection_state = 1;
+        }
+        switch (packet->path_connection_state) {
+            case 1:
+                if (ready != 0) {
+                    const u32 connection_flags = connection->traversal_flags[direction];
+                    const u32 node = destination_index;
+                    const bool skip_ahead =
+                        (connection_flags & 0x200) == 0 && packet->inside_path_node != destination_index &&
+                        ((packet->path_info.path->previous_inside_node_bits[node / 8] >> (node % 8)) & 1) != 0;
+                    if (skip_ahead) {
+                        if (TryToTeleportToNextNode(owner, destination, 0) != 0) {
+                            return 1;
+                        }
+                    } else if ((connection_flags & 0x800) == 0) {
+                        if ((connection_flags & 0x400) != 0 ||
+                            ((destination->runtime_flags | source->runtime_flags) & 2) == 0 ||
+                            NuSpecialCompare(&source->special_handle, &destination->special_handle) != 0) {
+                            packet->path_connection_state = 4;
+                        } else {
+                            packet->path_connection_state = 2;
+                        }
+                    }
+                }
+                break;
+            case 2:
+                if ((connection->traversal_flags[direction] & 0x400) != 0) {
+                    packet->path_connection_state = 4;
+                } else {
+                    distance = NuVecDist(&object->position, &destination->position, &offset);
+                    if (((destination->runtime_flags | source->runtime_flags) & 2) == 0 ||
+                        distance - destination->radius > jump_distance) {
+                        packet->path_connection_state = 3;
+                        if ((destination->runtime_flags & 2) == 0)
+                            owner->jump_destination_distance = distance;
+                        else
+                            owner->jump_destination_distance = 0.0f;
+                    }
+                }
+                break;
+            case 3:
+                if ((connection->traversal_flags[direction] & 0x400) != 0) {
+                    packet->path_connection_state = 4;
+                } else {
+                    distance = NuVecDist(&object->position, &destination->position, &offset);
+                    if (((destination->runtime_flags | source->runtime_flags) & 2) == 0 ||
+                        distance - destination->radius < jump_distance) {
+                        if (((destination->runtime_flags | source->runtime_flags) & 2) == 0) {
+                            owner->jump_destination_distance = 0.0f;
+                        }
+                        if (distance > owner->jump_destination_distance) {
+                            packet->path_connection_state = 4;
+                            owner->jump_destination_distance = 0.0f;
+                        } else {
+                            owner->jump_destination_distance = distance;
+                        }
+                    }
+                }
+                break;
+            case 4:
+                if ((connection->traversal_flags[direction] & 0x22) != 0) {
+                    if (owner->jump_reentry_timer <= 0.0f) {
+                        packet->path_connection_state = 5;
+                        owner->field_0xef9 |= 0x10;
+                    }
+                    break;
+                }
+                packet->path_connection_state = 5;
+                owner->field_0xef9 &= ~0x10;
+                // Single jumps immediately enter the launch state.
+            case 5:
+                if (TryToTeleportToNextNode(owner, destination, 0) != 0) {
+                    return 1;
+                }
+                connection = packet->path_info.connection;
+                if ((connection->traversal_flags[packet->path_info.direction] & 0x200) == 0) {
+                    GameObject_s *other = Obj;
+                    auto packet_mover_height = packet->mover_height;
+                    for (i32 index = 0; index < HIGHGAMEOBJECT; ++index, ++other) {
+                        if ((other->apiobj.object_flags & 1) == 0 || other == owner ||
+                            (other->apiobj.object_flags & 0x1000) == 0 || other->apiobj.field_0x287 != 0) {
+                            continue;
+                        }
+                        if (other != player && other->ai.path_info.connection == packet->path_info.connection &&
+                            other->ai.special_move_node == NULL &&
+                            other->ai.path_connection_state < packet->path_connection_state) {
+                            continue;
+                        }
+                        f32 height = destination->position.y;
+                        f32 tolerance = 0.5f * ai_moveradius;
+                        if (owner->apiobj.collision_min.y > height + tolerance) {
+                            if (other->apiobj.collision_min.y > height + tolerance) {
+                                continue;
+                            }
+                        } else if (height - tolerance > owner->apiobj.collision_min.y &&
+                                   height - tolerance > other->apiobj.collision_min.y) {
+                            continue;
+                        }
+                        f32 clearance = other->ai.mover_height + other->ai.mover_height + packet_mover_height;
+                        offset.x = other->apiobj.position.x - destination->position.x;
+                        if (!(clearance > offset.x && offset.x > -clearance)) {
+                            continue;
+                        }
+                        offset.z = other->apiobj.position.z - destination->position.z;
+                        if (!(clearance > offset.z) || !(other->apiobj.collision_max.y >= height) ||
+                            !(height + owner->apiobj.scaled_height >= other->apiobj.collision_min.y)) {
+                            continue;
+                        }
+                        if (clearance * clearance <= offset.x * offset.x + offset.z * offset.z)
+                            continue;
+                        packet->path_connection_state = 1;
+                        object->collision_priority |= 0x2000;
+                        return 1;
+                    }
+                }
+                SetSpecialMove(owner, destination, NULL, 1);
+                owner->pad_gamepad->buttons_pressed |= GAMEPAD_JUMP;
+                break;
+        }
+        object->collision_priority |= 0x2000;
+        return 1;
+    }
+    return 0;
 }
 
 void StarWars_GameAISysInit() {

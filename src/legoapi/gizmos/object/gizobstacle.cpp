@@ -970,8 +970,9 @@ namespace {
 } // namespace
 
 static void GizObstacleUpdate_Proximity(GIZOBSTACLE_s *obstacle);
-// Retail places this in .text.unlikely and never partially inlines it.
-static i32 GizObstacle_SatisfyingTerrainChecks(GIZOBSTACLE_s *obstacle, GameObject_s *object);
+// Retail keeps this out of line as a local symbol; without noinline/noclone GCC inlines it into both callers.
+static __attribute__((noinline, noclone)) i32 GizObstacle_SatisfyingTerrainChecks(GIZOBSTACLE_s *obstacle,
+                                                                                  GameObject_s *object);
 
 static i32 GizObstacle_PosWithinBox(GIZOBSTACLE_s *obstacle, NUVEC *position) {
     if (obstacle == NULL || position == NULL) {

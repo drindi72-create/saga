@@ -1156,16 +1156,62 @@ i32 CanFightLikeAJedi(GameObject_s *object) {
            object->id == id_IMPERIALGUARD;
 }
 
+static void GameAIUpdateArea(AIAREA *area) {
+    const i32 area_index = static_cast<i32>(area - WORLD->ai_sys->areas);
+    area->runtime_flags &= static_cast<u8>(
+        ~(AIAREA_RUNTIME_PLAYER_PRESENT | AIAREA_RUNTIME_OBJECT_STATE_CLEAR | AIAREA_RUNTIME_OBJECT_STATE_SET));
+
+    GameObject_s *object = Obj;
+    for (i32 object_index = 0; object_index < HIGHGAMEOBJECT; ++object_index, ++object) {
+        if ((object->apiobj.field_0x1f8 & (APIOBJECT_FLAG_CHARACTER | APIOBJECT_FLAG_IN_USE)) !=
+            (APIOBJECT_FLAG_CHARACTER | APIOBJECT_FLAG_IN_USE)) {
+            continue;
+        }
+        if (object->apiobj.field_0x287 != 0 && !(object->field_0x101c > 0.0f) &&
+            !object->apiobj.player_controlled) {
+            continue;
+        }
+
+        NUVEC local_position;
+        NuVecSub(&local_position, &object->apiobj.position, &area->position);
+        NuVecRotateY(&local_position, &local_position, -area->rotation);
+        if (local_position.x >= -area->half_width && local_position.y >= -0.1f &&
+            local_position.z >= -area->half_depth && local_position.x <= area->half_width &&
+            local_position.y <= area->height && local_position.z <= area->half_depth) {
+            // Inside occupancy uses the signed, wrapping 32-bit area bit.
+            const i64 inside_area_bit = static_cast<i32>(1u << (area_index & 31));
+            object->apiobj.ai_area_mask_low |= static_cast<u32>(inside_area_bit);
+            object->apiobj.ai_area_mask_high |= static_cast<u32>(inside_area_bit >> 32);
+            if ((object->apiobj.flags_low & APIOBJECT_FLAG_PLAYER_ACTIVE) != 0) {
+                area->runtime_flags |= AIAREA_RUNTIME_PLAYER_PRESENT;
+            }
+            if (object->apiobj.field_0x27c != -1) {
+                area->runtime_flags |= AIAREA_RUNTIME_CHARACTER_SLOT_SEEN;
+            }
+            if ((object->apiobj.field_0x1f4 & 1) != 0) {
+                area->runtime_flags |= AIAREA_RUNTIME_OBJECT_STATE_SET;
+            } else if ((object->apiobj.field_0x1f4 & 4) == 0) {
+                area->runtime_flags |= AIAREA_RUNTIME_OBJECT_STATE_CLEAR;
+            }
+        } else {
+            // Outside removal addresses the full 64-bit area bit.
+            const u64 area_bit = 1ULL << area_index;
+            object->apiobj.ai_area_mask_low &= ~static_cast<u32>(area_bit);
+            object->apiobj.ai_area_mask_high &= ~static_cast<u32>(area_bit >> 32);
+        }
+    }
+}
+
 void GameAISysStartFrame(AISYS_s *system) {
     if (system == NULL || netclient != 0) {
         return;
     }
 
-    if (system->path_sys != NULL && system->path_sys->path_count != 0) {
+    if (system->path_sys != NULL) {
         for (i32 index = 0; index < system->path_sys->path_count; ++index) {
             memset(&system->path_sys->paths[index]->updated_node_bits[0], 0, 0x20);
-            memmove(system->path_sys->paths[index]->previous_inside_node_bits,
-                    system->path_sys->paths[index]->inside_node_bits, 0x20);
+            memcpy(system->path_sys->paths[index]->previous_inside_node_bits,
+                   system->path_sys->paths[index]->inside_node_bits, 0x20);
             memset(system->path_sys->paths[index]->inside_node_bits, 0,
                    sizeof(system->path_sys->paths[index]->inside_node_bits));
         }
@@ -1195,52 +1241,7 @@ void GameAISysStartFrame(AISYS_s *system) {
     // summarize the kinds of live characters inside it, while every object
     // retains a 64-area occupancy mask for script queries.
     if (system->next_area_check < system->area_count) {
-        AIAREA *area = &system->areas[system->next_area_check];
-        const i32 area_index = static_cast<i32>(area - WORLD->ai_sys->areas);
-        area->runtime_flags &= static_cast<u8>(
-            ~(AIAREA_RUNTIME_PLAYER_PRESENT | AIAREA_RUNTIME_OBJECT_STATE_CLEAR | AIAREA_RUNTIME_OBJECT_STATE_SET));
-
-        GameObject_s *object = Obj;
-        for (i32 object_index = 0; object_index < HIGHGAMEOBJECT; ++object_index, ++object) {
-            if ((object->apiobj.field_0x1f8 & (APIOBJECT_FLAG_CHARACTER | APIOBJECT_FLAG_IN_USE)) !=
-                (APIOBJECT_FLAG_CHARACTER | APIOBJECT_FLAG_IN_USE)) {
-                continue;
-            }
-            if (object->apiobj.field_0x287 != 0 && !(object->field_0x101c > 0.0f) &&
-                !object->apiobj.player_controlled) {
-                continue;
-            }
-
-            NUVEC local_position;
-            NuVecSub(&local_position, &object->apiobj.position, &area->position);
-            NuVecRotateY(&local_position, &local_position, -area->rotation);
-            if (local_position.x >= -area->half_width && local_position.y >= -0.1f &&
-                local_position.z >= -area->half_depth && local_position.x <= area->half_width &&
-                local_position.y <= area->height && local_position.z <= area->half_depth) {
-                // Inside occupancy uses the signed, wrapping 32-bit area bit.
-                const i64 inside_area_bit = static_cast<i32>(1u << (area_index & 31));
-                object->apiobj.ai_area_mask_low |= static_cast<u32>(inside_area_bit);
-                object->apiobj.ai_area_mask_high |= static_cast<u32>(inside_area_bit >> 32);
-                if ((object->apiobj.flags_low & APIOBJECT_FLAG_PLAYER_ACTIVE) != 0) {
-                    area->runtime_flags |= AIAREA_RUNTIME_PLAYER_PRESENT;
-                }
-                if (object->apiobj.field_0x27c != -1) {
-                    area->runtime_flags |= AIAREA_RUNTIME_CHARACTER_SLOT_SEEN;
-                }
-                if ((object->apiobj.field_0x1f4 & 1) != 0) {
-                    area->runtime_flags |= AIAREA_RUNTIME_OBJECT_STATE_SET;
-                } else if ((object->apiobj.field_0x1f4 & 4) == 0) {
-                    area->runtime_flags |= AIAREA_RUNTIME_OBJECT_STATE_CLEAR;
-                }
-                continue;
-            }
-
-            // Outside removal addresses the full 64-bit area bit.
-            const u64 area_bit = 1ULL << area_index;
-            object->apiobj.ai_area_mask_low &= ~static_cast<u32>(area_bit);
-            object->apiobj.ai_area_mask_high &= ~static_cast<u32>(area_bit >> 32);
-        }
-
+        GameAIUpdateArea(&system->areas[system->next_area_check]);
         ++system->next_area_check;
         if (system->next_area_check >= system->area_count) {
             system->next_area_check = 0;

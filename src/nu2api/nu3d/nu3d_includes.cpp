@@ -7828,7 +7828,7 @@ extern "C" i32 ANI_SimpleAni3PlayerV4Joint(ani3_animheader_s *anim, f32 frame, n
                 ++skip_scale_min;
             }
         }
-        if (flags & 8 != 0) {
+        if ((flags & 8) != 0) {
             if (skip_types[6] < 16) {
                 keys += 4;
                 ++skip_scale_min;
@@ -7866,12 +7866,10 @@ extern "C" i32 ANI_SimpleAni3PlayerV4Joint(ani3_animheader_s *anim, f32 frame, n
                     group_values[0] = group_values[1] = group_values[2] = 0.0f;
                 }
             } else {
-                group_values[0] = DecodeAni4Quat3Scalar(anim, key_stride, constants, group_types[0], quarter, fraction,
-                                                        keys, scale_min);
-                group_values[1] = DecodeAni4Quat3Scalar(anim, key_stride, constants, group_types[1], quarter, fraction,
-                                                        keys, scale_min);
-                group_values[2] = DecodeAni4Quat3Scalar(anim, key_stride, constants, group_types[2], quarter, fraction,
-                                                        keys, scale_min);
+                for (i32 c = 0; c < 3; ++c) {
+                    group_values[c] = DecodeAni4Quat3Scalar(anim, key_stride, constants, group_types[c], quarter,
+                                                            fraction, keys, scale_min);
+                }
             }
 
             group_values += 4;
@@ -7906,7 +7904,7 @@ i32 ANI_SimpleAni3PlayerV4Joint_Blend_Quat3(ani3_animheader_s *anim, f32 frame, 
     if (first_joint != 0)
         root_translation = NULL;
     for (; node_flags < first_flags; ++node_flags, ++joint) {
-        if (*node_flags & 2 != 0) {
+        if ((*node_flags & 2) != 0) {
             SkipAni4V4Curve(curve_types[0], keys, scale_min);
             SkipAni4V4Curve(curve_types[1], keys, scale_min);
             SkipAni4V4Curve(curve_types[2], keys, scale_min);
@@ -8170,7 +8168,7 @@ extern "C" {
                 SkipAni4V4Curve(curve_types[4], keys, scale_min);
                 SkipAni4V4Curve(curve_types[5], keys, scale_min);
             }
-            if (*node_flags & 8 != 0) {
+            if ((*node_flags & 8) != 0) {
                 SkipAni4V4Curve(curve_types[6], keys, scale_min);
                 SkipAni4V4Curve(curve_types[7], keys, scale_min);
                 SkipAni4V4Curve(curve_types[8], keys, scale_min);

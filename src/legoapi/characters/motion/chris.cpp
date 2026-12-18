@@ -495,11 +495,10 @@ void ChrisAnakinCUpdate() {
 }
 
 void ChrisAnakinCReset() {
+    anakin_door_setup_s *setup = DoorSetupList;
     anakin_door_s *door = AnakinC;
     i32 count = 0;
-    for (anakin_door_setup_s *setup = DoorSetupList; count < 12; ++setup) {
-        if (setup->name == NULL)
-            break;
+    while (count < 12 && setup->name != NULL) {
         if ((NuSpecialFind(WORLD->current_gscn, &door->special, setup->name, 1)) && NuSpecialExistsFn(&door->special)) {
             if (NuSpecialFind(WORLD->current_gscn, &door->secondary_special, setup->secondary_name, 1))
                 door->has_secondary = static_cast<i16>(NuSpecialExistsFn(&door->secondary_special));
@@ -511,6 +510,7 @@ void ChrisAnakinCReset() {
                 door->secondary_matrix = door->original_secondary_matrix = *NuSpecialGetMtx(&door->secondary_special);
             }
             door->platform_id = static_cast<i16>(FindPlatInst(NuSpecialGetInstanceix(&door->special)));
+            ++count;
             door->active = 1;
             door->flags = static_cast<u8>(setup->flags);
             door->direction = setup->direction;
@@ -519,8 +519,8 @@ void ChrisAnakinCReset() {
             door->minimum_offset = setup->minimum_offset;
             door->unknown_134 = setup->unknown_20;
             ++door;
-            ++count;
         }
+        ++setup;
     }
     for (; count < 12; ++count, ++door)
         door->active = 0;

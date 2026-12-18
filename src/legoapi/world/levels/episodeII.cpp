@@ -1519,49 +1519,72 @@ void KaminoC_Reset(WORLDINFO_s *world) {
 
 void KaminoC_Update(WORLDINFO_s *world) {
     KaminoProgressGizmo_s *progress = static_cast<KaminoProgressGizmo_s *>(LevGizmo[0]->object);
-    if (GizmoGetOutput(world->gizmo_sys, LevGizmo[0], 0, 0) ||
-        ((!(progress->flags & 1)) && (GizmoActivate(world->gizmo_sys, LevGizmo[1], 1, 1),
-                                      GizmoGetOutput(world->gizmo_sys, gizTurrets[0], 0, 0) &&
-                                          GizmoGetOutput(world->gizmo_sys, gizTurrets[1], 0, 0))))
+    if (GizmoGetOutput(world->gizmo_sys, LevGizmo[0], 0, 0) == 0) {
+        if ((progress->flags & 1) == 0) {
+            GizmoActivate(world->gizmo_sys, LevGizmo[1], 1, 1);
+            if (GizmoGetOutput(world->gizmo_sys, gizTurrets[0], 0, 0) != 0 &&
+                GizmoGetOutput(world->gizmo_sys, gizTurrets[1], 0, 0) != 0) {
+                GizmoSetVisibility(world->gizmo_sys, LevGizmo[1], 0, 1);
+            }
+        }
+    } else {
         GizmoSetVisibility(world->gizmo_sys, LevGizmo[1], 0, 1);
+    }
     kaminoc_netpacket->sound_mask = 0;
     SetGizAIMessage(gizaimessagesys, "NextDiscoTile", 0.0f, kaminodisco.next_tile_message);
     SetGizAIMessage(gizaimessagesys, "DiscoComplete", 0.0f, kaminodisco.complete_message);
-    if (kaminodisco.phase == 1) {
-        i32 occupied_by_player = -1;
-        i32 first_occupied = 0;
-        i32 second_occupied = 0;
-        u8 old_state = kaminodisco.tile_state[kaminodisco.first_tile];
-        kaminodisco.tile_state[kaminodisco.first_tile] = 1;
-        NUVEC *position = NuSpecialGetPos(&kaminodisco.pending[kaminodisco.first_tile]);
-        for (i32 i = 0; i < 8 && !first_occupied; ++i) {
-            GameObject_s *object = Player[i];
-            if (KaminoDiscoOccupied(object, position)) {
-                first_occupied = 1;
-                if (object == player)
-                    occupied_by_player = kaminodisco.first_tile;
-                kaminodisco.tile_state[kaminodisco.first_tile] = 2;
+    switch (kaminodisco.phase) {
+        case 0:
+            if (KaminoDiscoPlayerInArea(world)) {
+                kaminoc_netpacket->complete = 0;
+                kaminodisco.timer = 0.0f;
+                kaminodisco.phase = 1;
+                kaminodisco.first_tile = KaminoDiscoChooseTile(-1, 0);
+                kaminodisco.second_tile = KaminoDiscoChooseTile(kaminodisco.first_tile, 0);
+                if (kaminodisco.first_tile != -1 && kaminodisco.second_tile != -1) {
+                    kaminodisco.tile_state[kaminodisco.first_tile] = 1;
+                    kaminodisco.tile_state[kaminodisco.second_tile] = 1;
+                }
             }
-        }
-        if (old_state != kaminodisco.tile_state[kaminodisco.first_tile] &&
-            (kaminodisco.tile_state[kaminodisco.first_tile] == 2))
-            kaminoc_netpacket->sound_mask |= 1u << (kaminodisco.first_tile & 31);
-        old_state = kaminodisco.tile_state[kaminodisco.second_tile];
-        kaminodisco.tile_state[kaminodisco.second_tile] = 1;
-        position = NuSpecialGetPos(&kaminodisco.pending[kaminodisco.second_tile]);
-        for (i32 i = 0; i < 8 && !second_occupied; ++i) {
-            GameObject_s *object = Player[i];
-            if (KaminoDiscoOccupied(object, position)) {
-                second_occupied = 1;
-                if (object == player)
-                    occupied_by_player = kaminodisco.second_tile;
-                kaminodisco.tile_state[kaminodisco.second_tile] = 2;
+            break;
+        case 1: {
+            i32 occupied_by_player = -1;
+            i32 occupied[2];
+            i8 *tiles = &kaminodisco.first_tile;
+            for (i32 k = 0; k < 2; ++k) {
+                u8 old_state = kaminodisco.tile_state[tiles[k]];
+                kaminodisco.tile_state[tiles[k]] = 1;
+                occupied[k] = 0;
+                NUVEC *position = NuSpecialGetPos(&kaminodisco.pending[tiles[k]]);
+                for (i32 i = 0; i < 8; ++i) {
+                    GameObject_s *object = Player[i];
+                    if (KaminoDiscoOccupied(object, position)) {
+                        occupied[k] = 1;
+                        kaminodisco.tile_state[tiles[k]] = 2;
+                        if (object == player)
+                            occupied_by_player = tiles[k];
+                        break;
+                    }
+                }
+                if (old_state != kaminodisco.tile_state[tiles[k]] && kaminodisco.tile_state[tiles[k]] == 2)
+                    kaminoc_netpacket->sound_mask |= 1u << (tiles[k] & 31);
             }
-        }
-        if (old_state != kaminodisco.tile_state[kaminodisco.second_tile] &&
-            (kaminodisco.tile_state[kaminodisco.second_tile] == 2))
-            kaminoc_netpacket->sound_mask |= 1u << (kaminodisco.second_tile & 31);
-        if (!(first_occupied && second_occupied)) {
+            if (occupied[0] != 0 && occupied[1] != 0) {
+                kaminodisco.timer = 0.0f;
+                kaminodisco.tile_state[kaminodisco.first_tile] = 3;
+                kaminodisco.tile_state[kaminodisco.second_tile] = 3;
+                kaminodisco.first_tile = KaminoDiscoChooseTile(-1, 0);
+                kaminodisco.second_tile = KaminoDiscoChooseTile(kaminodisco.first_tile, 0);
+                if (kaminodisco.first_tile != -1 && kaminodisco.second_tile != -1) {
+                    kaminodisco.tile_state[kaminodisco.first_tile] = 1;
+                    kaminodisco.tile_state[kaminodisco.second_tile] = 1;
+                } else {
+                    kaminodisco.phase = 2;
+                    for (i32 i = 0; i < kaminodisco.tile_count; ++i)
+                        kaminodisco.tile_state[i] = 0;
+                }
+                break;
+            }
             kaminodisco.timer += FRAMETIME;
             if (kaminodisco.timer > 2.5f) {
                 kaminodisco.timer = 0.0f;
@@ -1584,47 +1607,25 @@ void KaminoC_Update(WORLDINFO_s *world) {
                                         kaminodisco.next_tile_message);
                 }
             }
-        } else {
-            kaminodisco.timer = 0.0f;
-            kaminodisco.tile_state[kaminodisco.first_tile] = 3;
-            kaminodisco.tile_state[kaminodisco.second_tile] = 3;
-            kaminodisco.first_tile = KaminoDiscoChooseTile(-1, 0);
-            kaminodisco.second_tile = KaminoDiscoChooseTile(kaminodisco.first_tile, 0);
-            if (kaminodisco.first_tile != -1 && kaminodisco.second_tile != -1) {
-                kaminodisco.tile_state[kaminodisco.first_tile] = 1;
-                kaminodisco.tile_state[kaminodisco.second_tile] = 1;
-            } else {
-                kaminodisco.phase = 2;
-                for (i32 i = 0; i < kaminodisco.tile_count; ++i)
-                    kaminodisco.tile_state[i] = 0;
+            break;
+        }
+        case 2:
+            SetGizAIMessage(gizaimessagesys, "DiscoComplete", 1.0f, kaminodisco.complete_message);
+            kaminoc_netpacket->complete = 1;
+            if (!KaminoDiscoPlayerInArea(world)) {
+                KaminoC_Reset(world);
+                return;
             }
-        }
-    } else if (kaminodisco.phase == 2) {
-        SetGizAIMessage(gizaimessagesys, "DiscoComplete", 1.0f, kaminodisco.complete_message);
-        kaminoc_netpacket->complete = 1;
-        if (!KaminoDiscoPlayerInArea(world)) {
-            KaminoC_Reset(world);
-            return;
-        }
-        for (i32 i = 0; i < kaminodisco.tile_count; ++i)
-            kaminodisco.tile_state[i] = 4;
-        kaminodisco.timer += FRAMETIME;
-        if (kaminodisco.timer > 20.0f) {
-            KaminoC_Reset(world);
-            return;
-        }
-    } else if (kaminodisco.phase == 0) {
-        if (KaminoDiscoPlayerInArea(world)) {
-            kaminoc_netpacket->complete = 0;
-            kaminodisco.phase = 1;
-            kaminodisco.timer = 0.0f;
-            kaminodisco.first_tile = KaminoDiscoChooseTile(-1, 0);
-            kaminodisco.second_tile = KaminoDiscoChooseTile(kaminodisco.first_tile, 0);
-            if (kaminodisco.first_tile != -1 && kaminodisco.second_tile != -1) {
-                kaminodisco.tile_state[kaminodisco.first_tile] = 1;
-                kaminodisco.tile_state[kaminodisco.second_tile] = 1;
+            for (i32 i = 0; i < kaminodisco.tile_count; ++i)
+                kaminodisco.tile_state[i] = 4;
+            kaminodisco.timer += FRAMETIME;
+            if (kaminodisco.timer > 20.0f) {
+                KaminoC_Reset(world);
+                return;
             }
-        }
+            break;
+        default:
+            break;
     }
     kaminoc_netpacket->final_mask = 0;
     kaminoc_netpacket->off_mask = 0;
@@ -1661,22 +1662,7 @@ void KaminoC_Update(WORLDINFO_s *world) {
             PlaySfx("Kam_DiscoFloorPanelOn",
                     reinterpret_cast<NUVEC *>(&NuSpecialGetDrawMtx(&kaminodisco.complete[i])->m30));
     }
-    if (!kaminoc_netpacket->complete) {
-        for (i32 i = 0; i < 3; ++i) {
-            NuSpecialSetVisibility(&disco_on_spin[i], 0);
-            GizmoSetVisibility(world->gizmo_sys, disco_off_spina[i], 1, 0);
-        }
-        NuSpecialSetVisibility(&walllights_disco[0], 0);
-        NuSpecialSetVisibility(&walllights_disco[1], 0);
-        NuSpecialSetVisibility(&walllights[0], 1);
-        NuSpecialSetVisibility(&walllights[1], 1);
-        NuSpecialSetVisibility(&striplights[0], 1);
-        NuSpecialSetVisibility(&striplights[1], 0);
-        NuSpecialSetVisibility(&discolights[0], 0);
-        NuSpecialSetVisibility(&discolights[1], 0);
-        NuSpecialSetVisibility(&discorm_wall_on, 0);
-        NuSpecialSetVisibility(&discorm_wall_off, 1);
-    } else {
+    if (kaminoc_netpacket->complete != 0) {
         for (i32 i = 0; i < 3; ++i) {
             NuSpecialSetVisibility(&disco_on_spin[i], 1);
             GizmoSetVisibility(world->gizmo_sys, disco_off_spina[i], 0, 0);
@@ -1695,6 +1681,21 @@ void KaminoC_Update(WORLDINFO_s *world) {
             PlaySfx("Kam_DiscoFloorPanelDone", NuSpecialGetDrawPos(&kaminodisco.off[3]));
             kaminodisco.completion_sound = 1;
         }
+    } else {
+        for (i32 i = 0; i < 3; ++i) {
+            NuSpecialSetVisibility(&disco_on_spin[i], 0);
+            GizmoSetVisibility(world->gizmo_sys, disco_off_spina[i], 1, 0);
+        }
+        NuSpecialSetVisibility(&walllights_disco[0], 0);
+        NuSpecialSetVisibility(&walllights_disco[1], 0);
+        NuSpecialSetVisibility(&walllights[0], 1);
+        NuSpecialSetVisibility(&walllights[1], 1);
+        NuSpecialSetVisibility(&striplights[0], 1);
+        NuSpecialSetVisibility(&striplights[1], 0);
+        NuSpecialSetVisibility(&discolights[0], 0);
+        NuSpecialSetVisibility(&discolights[1], 0);
+        NuSpecialSetVisibility(&discorm_wall_on, 0);
+        NuSpecialSetVisibility(&discorm_wall_off, 1);
     }
 }
 

@@ -1,16 +1,16 @@
 {
   "schema_version": 1,
   "measures": {
-    "fuzzy_match_percent": 85.598816,
+    "fuzzy_match_percent": 85.75806,
     "total_code": "4722419",
-    "matched_code": "719828",
-    "matched_code_percent": 15.242781,
+    "matched_code": "719553",
+    "matched_code_percent": 15.236958,
     "total_data": "14606528",
     "matched_data": "543696",
     "matched_data_percent": 3.722281,
     "total_functions": 13459,
-    "matched_functions": 7281,
-    "matched_functions_percent": 54.09763,
+    "matched_functions": 7280,
+    "matched_functions_percent": 54.090202,
     "total_units": 1
   },
   "text": {
@@ -24951,7 +24951,7 @@
           "address": 5585536,
           "offset": 4695568,
           "size": 3600,
-          "match_percent": 0.810323
+          "match_percent": 10.874839
         },
         {
           "name": "_ZN11LevelEditor21ProcessEvenWhenPausedEP16ThingProcessData",
@@ -36782,7 +36782,7 @@
           "address": 5182864,
           "offset": 4292896,
           "size": 2172,
-          "match_percent": 27.435373
+          "match_percent": 28.11111
         },
         {
           "name": "_Z25LedgeTerrain_SetTargetMomP12GameObject_s",
@@ -37451,7 +37451,7 @@
           "address": 5213680,
           "offset": 4323712,
           "size": 5832,
-          "match_percent": 0.0
+          "match_percent": 56.95377
         },
         {
           "name": "_Z16NearestPushBlockP11WORLDINFO_sP7nuvec_sf",
@@ -37467,7 +37467,7 @@
           "address": 5219984,
           "offset": 4330016,
           "size": 623,
-          "match_percent": 49.715084
+          "match_percent": 49.21229
         },
         {
           "name": "_Z30GizPushBlock_EndFrameCompletedP11pushblock_si",
@@ -37863,7 +37863,7 @@
           "address": 4009648,
           "offset": 3119680,
           "size": 499,
-          "match_percent": 67.81746
+          "match_percent": 70.36508
         },
         {
           "name": "_ZL27routeEditor_cbSetRouteUsersP10eduimenu_sP10eduiitem_sj",
@@ -38967,7 +38967,7 @@
           "address": 4056128,
           "offset": 3166160,
           "size": 2948,
-          "match_percent": 50.550907
+          "match_percent": 59.140865
         },
         {
           "name": "SetAiRndrCullDistance",
@@ -40295,7 +40295,7 @@
           "address": 4161600,
           "offset": 3271632,
           "size": 319,
-          "match_percent": 96.029854
+          "match_percent": 93.64179
         },
         {
           "name": "_Z8AIWanderP7AISYS_sP10AIPACKET_sP11APIOBJECT_si",
@@ -41183,7 +41183,7 @@
           "address": 4225728,
           "offset": 3335760,
           "size": 3691,
-          "match_percent": 52.386986
+          "match_percent": 54.194065
         },
         {
           "name": "aieditor_SetCurrentScript",
@@ -41247,7 +41247,7 @@
           "address": 4232752,
           "offset": 3342784,
           "size": 10501,
-          "match_percent": 3.031828
+          "match_percent": 7.787957
         },
         {
           "name": "creatureEditor_PathNodeDeleted",
@@ -41734,7 +41734,7 @@
           "address": 1553088,
           "offset": 663120,
           "size": 1352,
-          "match_percent": 46.17039
+          "match_percent": 80.899445
         },
         {
           "name": "_Z14CheckPosAIAreaP8AIAREA_sP7nuvec_sf",
@@ -41902,7 +41902,7 @@
           "address": 1560992,
           "offset": 671024,
           "size": 14477,
-          "match_percent": 48.3301
+          "match_percent": 48.229885
         },
         {
           "name": "_Z18AddDynamicCreatureiP7nuvec_siPcP12AIPATHINFO_sP9AIGROUP_siP11nugspline_sS0_ii",
@@ -42855,7 +42855,7 @@
           "address": 2056432,
           "offset": 1166464,
           "size": 2149,
-          "match_percent": 58.67677
+          "match_percent": 59.618183
         },
         {
           "name": "_Z22StarWars_GameAISysInitv",
@@ -42871,7 +42871,7 @@
           "address": 2058880,
           "offset": 1168912,
           "size": 335,
-          "match_percent": 94.324326
+          "match_percent": 94.12162
         },
         {
           "name": "_Z27StarWars_ParseAIPathCnxFlagPc",
@@ -46070,7 +46070,7 @@
           "address": 2312672,
           "offset": 1422704,
           "size": 1070,
-          "match_percent": 22.950758
+          "match_percent": 34.128788
         },
         {
           "name": "_Z16ChrisAnakinCInitv",
@@ -52731,7 +52731,7 @@
           "address": 4957088,
           "offset": 4067120,
           "size": 1588,
-          "match_percent": 22.680233
+          "match_percent": 24.25872
         },
         {
           "name": "_Z8PlayAnimP12nuinstanim_sPffi",
@@ -54574,6 +54574,14 @@
       "object": "bazel-out/k8-fastbuild/bin/src/_objs/saga_target_legoapi/gizobstacle.o",
       "functions": [
         {
+          "name": "_ZL35GizObstacle_SatisfyingTerrainChecksP13GIZOBSTACLE_sP12GameObject_s",
+          "demangled_name": "GizObstacle_SatisfyingTerrainChecks(GIZOBSTACLE_s*, GameObject_s*)",
+          "address": 891848,
+          "offset": 1880,
+          "size": 132,
+          "match_percent": 30.465117
+        },
+        {
           "name": "_GLOBAL__sub_I_gizobstacle.cpp",
           "demangled_name": "_GLOBAL__sub_I_gizobstacle.cpp",
           "address": 921424,
@@ -54742,14 +54750,6 @@
           "match_percent": 100.0
         },
         {
-          "name": "_ZL24GizObstacle_PosWithinBoxP13GIZOBSTACLE_sP7nuvec_s.part.1",
-          "demangled_name": "GizObstacle_PosWithinBox(GIZOBSTACLE_s*, nuvec_s*) [clone .part.1]",
-          "address": 4894976,
-          "offset": 4005008,
-          "size": 187,
-          "match_percent": 85.61818
-        },
-        {
           "name": "_ZL26GizObstacles_StoreProgressPvS_S_",
           "demangled_name": "GizObstacles_StoreProgress(void*, void*, void*)",
           "address": 4895168,
@@ -54811,7 +54811,7 @@
           "address": 4898352,
           "offset": 4008384,
           "size": 1768,
-          "match_percent": 10.395683
+          "match_percent": 21.98801
         },
         {
           "name": "_ZL27GizObstacleUpdate_NoTriggerP13GIZOBSTACLE_s",
@@ -57033,7 +57033,7 @@
           "address": 2302304,
           "offset": 1412336,
           "size": 2021,
-          "match_percent": 58.337524
+          "match_percent": 61.767296
         },
         {
           "name": "_ZL25GizBombGens_StoreProgressPvS_S_",
@@ -57224,7 +57224,7 @@
           "address": 1862048,
           "offset": 972080,
           "size": 1485,
-          "match_percent": 48.835915
+          "match_percent": 55.0
         },
         {
           "name": "_ZL19GizmoForce_ActivateP7GIZMO_si",
@@ -57256,7 +57256,7 @@
           "address": 1864512,
           "offset": 974544,
           "size": 1045,
-          "match_percent": 0.0
+          "match_percent": 13.539682
         },
         {
           "name": "_ZL23GizForces_StoreProgressPvS_S_",
@@ -58953,7 +58953,7 @@
           "address": 5093232,
           "offset": 4203264,
           "size": 1034,
-          "match_percent": 38.872658
+          "match_percent": 79.06741
         },
         {
           "name": "_Z23Collection_CreateMasterPcPsP12COLLECTION_sif",
@@ -66220,7 +66220,7 @@
           "address": 2027296,
           "offset": 1137328,
           "size": 275,
-          "match_percent": 100.0
+          "match_percent": 99.77273
         },
         {
           "name": "_Z22BonusComplete_LSW_DrawP14STATUS_STAGE_sP14STATUSPACKET_si",
@@ -66276,7 +66276,7 @@
           "address": 2029872,
           "offset": 1139904,
           "size": 751,
-          "match_percent": 99.733765
+          "match_percent": 99.63636
         },
         {
           "name": "_Z25SuperStoryTime_LSW_UpdateP14STATUS_STAGE_sP14STATUSPACKET_sf",
@@ -66356,7 +66356,7 @@
           "address": 2034928,
           "offset": 1144960,
           "size": 885,
-          "match_percent": 0.0
+          "match_percent": 47.5
         },
         {
           "name": "_Z18GoldBrick_LSW_DrawP14STATUS_STAGE_sP14STATUSPACKET_si",
@@ -66444,7 +66444,7 @@
           "address": 2048304,
           "offset": 1158336,
           "size": 2863,
-          "match_percent": 72.31424
+          "match_percent": 72.296875
         },
         {
           "name": "_Z24LSW_registerStatusScreenv",
@@ -82077,7 +82077,7 @@
           "address": 2082688,
           "offset": 1192720,
           "size": 3669,
-          "match_percent": 40.72777
+          "match_percent": 45.478798
         },
         {
           "name": "_Z12PodRacePanelP11WORLDINFO_s",
@@ -82085,7 +82085,7 @@
           "address": 2086368,
           "offset": 1196400,
           "size": 873,
-          "match_percent": 95.11392
+          "match_percent": 95.01899
         },
         {
           "name": "_Z23UpdatePodRaceLapDisplayf",
@@ -82341,7 +82341,7 @@
           "address": 2107328,
           "offset": 1217360,
           "size": 255,
-          "match_percent": 80.159424
+          "match_percent": 79.21739
         },
         {
           "name": "_Z17Action_NewSebulbaP7AISYS_sP17AISCRIPTPROCESS_sP10AIPACKET_sPPciif",
@@ -82732,7 +82732,7 @@
           "address": 2136208,
           "offset": 1246240,
           "size": 5735,
-          "match_percent": 41.469498
+          "match_percent": 54.97529
         },
         {
           "name": "_Z12KaminoD_InitP11WORLDINFO_s",
@@ -85318,7 +85318,7 @@
           "address": 1791440,
           "offset": 901472,
           "size": 2720,
-          "match_percent": 62.470695
+          "match_percent": 68.44505
         },
         {
           "name": "_Z17MenuDrawBonusModeP6MENU_s",
@@ -93027,7 +93027,7 @@
           "address": 2891808,
           "offset": 2001840,
           "size": 5155,
-          "match_percent": 44.915318
+          "match_percent": 46.008564
         },
         {
           "name": "_Z40ANI_SimpleAni3PlayerV4Joint_Blend_Quat3WP17ani3_animheader_sfP12nuanimbuff_sfiiP7nuvec_s",
@@ -93043,7 +93043,7 @@
           "address": 2902096,
           "offset": 2012128,
           "size": 4732,
-          "match_percent": 41.885715
+          "match_percent": 41.670406
         },
         {
           "name": "ANI_SimpleAni3PlayerV4Joint_Blend",
@@ -93067,7 +93067,7 @@
           "address": 2909840,
           "offset": 2019872,
           "size": 1256,
-          "match_percent": 62.444794
+          "match_percent": 62.73186
         },
         {
           "name": "NuAnimCurveExtractAllNodeCurves_3",
@@ -96443,7 +96443,7 @@
           "address": 3015792,
           "offset": 2125824,
           "size": 1850,
-          "match_percent": 96.972374
+          "match_percent": 97.1105
         },
         {
           "name": "NuVisiEvaluate",
@@ -126287,14 +126287,6 @@
   ],
   "unassigned_functions": [
     {
-      "name": "_ZL35GizObstacle_SatisfyingTerrainChecksP13GIZOBSTACLE_sP12GameObject_s",
-      "demangled_name": "GizObstacle_SatisfyingTerrainChecks(GIZOBSTACLE_s*, GameObject_s*)",
-      "address": 891848,
-      "offset": 1880,
-      "size": 132,
-      "match_percent": 0.0
-    },
-    {
       "name": "_ZN6squish17CompressAlphaDxt3EPKhiPv",
       "demangled_name": "squish::CompressAlphaDxt3(unsigned char const*, int, void*)",
       "address": 933632,
@@ -126620,6 +126612,14 @@
       "address": 4751360,
       "offset": 3861392,
       "size": 42,
+      "match_percent": 0.0
+    },
+    {
+      "name": "_ZL24GizObstacle_PosWithinBoxP13GIZOBSTACLE_sP7nuvec_s.part.1",
+      "demangled_name": "GizObstacle_PosWithinBox(GIZOBSTACLE_s*, nuvec_s*) [clone .part.1]",
+      "address": 4894976,
+      "offset": 4005008,
+      "size": 187,
       "match_percent": 0.0
     },
     {

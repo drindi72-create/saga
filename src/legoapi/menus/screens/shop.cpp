@@ -2128,11 +2128,11 @@ void DrawSubItems() {
                 ypush = subpush[2];
                 break;
         }
-        if (!subitemselected)
-            scale *= alpha;
         shopitem_s *item = &items[shelf_ids[slot]];
         NUVEC position = positions[slot];
-        if (slot == 3 && subitemselected == 2) {
+        if (subitemselected == 0) {
+            scale *= alpha;
+        } else if (slot == 3 && subitemselected == 2) {
             NuVecAdd(&position, &position, &selectedoff);
             scale *= 1.25f;
         }

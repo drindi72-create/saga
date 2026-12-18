@@ -923,8 +923,13 @@ void GizmoBlowupEarlyUpdate(void *world_ptr, void *, float) {
         }
 
         nuinstanim_s *animation = NuSpecialGetInstAnim(&blowup->type->animated_special);
-        if (((blowup->status_flags & 0x800001) == 0x800000) ||
-            (blowup->state_flags & GIZMOBLOWUP_STATE_DELAY_ACTIVE) != 0) {
+        if ((blowup->status_flags & 0x800001) != 0x800000 &&
+            (blowup->state_flags & GIZMOBLOWUP_STATE_DELAY_ACTIVE) == 0) {
+            if ((blowup->state_flags & GIZMOBLOWUP_STATE_ACTIVATED) == 0 && animation != NULL &&
+                animation->playing != 0) {
+                animation->playing = 0;
+            }
+        } else {
             if ((blowup->draw_flags & 0x400000) != 0) {
                 nuhspecial_s *special = blowup->override_special;
                 if (special == NULL || !NuSpecialExistsFn(special)) {
@@ -986,26 +991,21 @@ void GizmoBlowupEarlyUpdate(void *world_ptr, void *, float) {
                     }
                 }
             } else if ((blowup->state_flags & GIZMOBLOWUP_STATE_DELAY_ACTIVE) != 0) {
-                if (!(blowup->animation_time > 0.0f)) {
-                    blowup->state_flags &= ~GIZMOBLOWUP_STATE_DELAY_ACTIVE;
-                } else {
+                if (blowup->animation_time > 0.0f) {
                     blowup->animation_time -= FRAMETIME;
+                } else {
+                    blowup->state_flags &= ~GIZMOBLOWUP_STATE_DELAY_ACTIVE;
                 }
             }
             if ((blowup->field_0x9f & 1) != 0) {
                 GizmoBlowupBlowup(blowup, 1, -1, 1, NULL, 1);
             }
-            if (blowup->type->particle_types[7] != -1) {
-                AddVariableShotDebrisEffectTimed1(blowup->type->particle_types[7], &blowup->mid_position, 60, FRAMETIME,
-                                                  0, 0, NULL);
+            for (i32 particle = 7; particle < 9; ++particle) {
+                if (blowup->type->particle_types[particle] != -1) {
+                    AddVariableShotDebrisEffectTimed1(blowup->type->particle_types[particle], &blowup->mid_position, 60,
+                                                      FRAMETIME, 0, 0, NULL);
+                }
             }
-            if (blowup->type->particle_types[8] != -1) {
-                AddVariableShotDebrisEffectTimed1(blowup->type->particle_types[8], &blowup->mid_position, 60, FRAMETIME,
-                                                  0, 0, NULL);
-            }
-        } else if ((blowup->state_flags & GIZMOBLOWUP_STATE_ACTIVATED) == 0 && animation != NULL &&
-                   animation->playing != 0) {
-            animation->playing = 0;
         }
     }
 }

@@ -3867,181 +3867,170 @@ void MenuUpdateBonusMode(MENU_s *) {
     i32 player_left[2] = {}, player_right[2] = {};
 
     switch (bonusmodemode) {
+        case 0: {
+            i32 confirm = 0, cancel = 0, up = 0, down = 0, left = 0, right = 0;
+            for (i32 i = 0; i < 2 && !confirm && !cancel; ++i) {
+                if (!MenuPacket.active_player[i])
+                    continue;
+                const u32 pressed = GamePad[i].buttons_pressed;
+                if (pressed & GAMEPAD_MENUSELECT) {
+                    confirm = 1;
+                } else if (pressed & GAMEPAD_MENUCANCEL) {
+                    cancel = 1;
+                } else {
+                    const u32 direction = pressed | GamePad[i].left_directions;
+                    if (direction & GAMEPAD_DUP)
+                        up = player_up[i] = 1;
+                    else if (direction & GAMEPAD_DDOWN)
+                        down = player_down[i] = 1;
+                    else if (direction & GAMEPAD_DLEFT)
+                        left = player_left[i] = 1;
+                    else if (direction & GAMEPAD_DRIGHT)
+                        right = player_right[i] = 1;
+                }
+            }
+
+            if (menu->input_activity) {
+                if (bonusmodearcade) {
+                    const i32 item = menu->selected_item;
+                    const u8 choices = reinterpret_cast<u8 *>(&ArcadeItem)[item * 8 + 5];
+                    if (menu->left_pressed && choices >= 2)
+                        right = 1;
+                    if (menu->right_pressed && choices >= 2)
+                        left = 1;
+                    if (menu->confirm_pressed) {
+                        if (choices == 1) {
+                            hub_bonusmode = item;
+                            confirm = 1;
+                        } else if (item == hub_bonusmode) {
+                            right = 1;
+                        } else {
+                            hub_bonusmode = item;
+                            menu->confirm_pressed = 0;
+                        }
+                    }
+                } else if (menu->confirm_pressed) {
+                    hub_bonusmode = menu->selected_item;
+                    confirm = 1;
+                }
+                if (menu->cancel_pressed)
+                    cancel = 1;
+            }
+
+            if (player_up[0])
+                BlipU[0] = 0.1f;
+            if (player_down[0])
+                BlipD[0] = 0.1f;
+            if (player_left[0])
+                BlipL[0] = 0.1f;
+            if (player_right[0])
+                BlipR[0] = 0.1f;
+            if (player_up[1])
+                BlipU[1] = 0.1f;
+            if (player_down[1])
+                BlipD[1] = 0.1f;
+            if (player_left[1])
+                BlipL[1] = 0.1f;
+            if (player_right[1])
+                BlipR[1] = 0.1f;
+
+            if (bonusmodearcade) {
+                if (confirm) {
+                    if (hub_bonusmode != 2)
+                        return;
+                    AREADATA *area = *ArcadeLevel[ArcadeItem.level].area;
+                    if (area == NULL) {
+                        GameAudio_PlaySfx(0x32, NULL, 0, 0);
+                        return;
+                    }
+                    GameAudio_PlaySfx(0x30, NULL, 0, 0);
+                    hub_freeplaysource = 1;
+                    hub_new_level = area->levels[0];
+                    Hub_InitFreePlaySelect(area->index, -1, -1);
+                    NewMenu(17, -1, -1);
+                } else if (cancel) {
+                    GameAudio_PlaySfx(0x31, NULL, 0, 0);
+                    bonusmodemode = 4;
+                    bonusmodetime = 0.0f;
+                    bonusmodeduration = 0.6f;
+                } else if (up) {
+                    if (hub_bonusmode > 0) {
+                        GameAudio_PlaySfx(0x2f, NULL, 0, 0);
+                        --hub_bonusmode;
+                    }
+                } else if (down) {
+                    if (hub_bonusmode < 2) {
+                        GameAudio_PlaySfx(0x2f, NULL, 0, 0);
+                        ++hub_bonusmode;
+                    }
+                } else {
+                    i8 *entries = reinterpret_cast<i8 *>(&ArcadeItem);
+                    const i32 count = static_cast<u8>(entries[hub_bonusmode * 8 + 5]);
+                    if (count > 1) {
+                        if (left) {
+                            GameAudio_PlaySfx(0x2f, NULL, 0, 0);
+                            if (--entries[hub_bonusmode * 8 + 4] < 0)
+                                entries[hub_bonusmode * 8 + 4] = count - 1;
+                        } else if (right) {
+                            GameAudio_PlaySfx(0x2f, NULL, 0, 0);
+                            if (++entries[hub_bonusmode * 8 + 4] >= count)
+                                entries[hub_bonusmode * 8 + 4] = 0;
+                        }
+                    }
+                }
+                return;
+            }
+            if (confirm) {
+                GameAudio_PlaySfx(0x30, NULL, 0, 0);
+                if (hub_new_level == -1)
+                    return;
+                const i8 area = LDataList[hub_new_level].area_index;
+                if (area == -1 || (ADataList[area].flags & 0x100) == 0)
+                    return;
+                hub_freeplaysource = 1;
+                Hub_InitFreePlaySelect(area, -1, -1);
+                NewMenu(17, -1, -1);
+            } else if (cancel) {
+                GameAudio_PlaySfx(0x31, NULL, 0, 0);
+                bonusmodemode = 4;
+                bonusmodetime = 0.0f;
+                bonusmodeduration = 0.6f;
+            } else if (hub_bonusepisode != -1 && up && hub_bonusmode > 0) {
+                GameAudio_PlaySfx(0x2f, NULL, 0, 0);
+                --hub_bonusmode;
+            }
+            break;
+        }
         case 1:
             bonusmodetime += FRAMETIME;
-            if (bonusmodetime < bonusmodeduration)
-                return;
-            InitSuperStory(SuperStoryEpisode);
-            NewLData = &LDataList[hub_new_level];
-            FadeSys.fade = 1.0f;
-            FinishLoop_On = 0;
-            loadareacharacters_no_backdrop_reset = 1;
-            return;
+            if (bonusmodetime >= bonusmodeduration) {
+                InitSuperStory(SuperStoryEpisode);
+                NewLData = &LDataList[hub_new_level];
+                FadeSys.fade = 1.0f;
+                FinishLoop_On = 0;
+                loadareacharacters_no_backdrop_reset = 1;
+            }
+            break;
         case 2:
         case 3:
             bonusmodetime += FRAMETIME;
-            if (bonusmodetime < bonusmodeduration)
-                return;
-            MakeFreePlayModelList(MenuPacket.player_model[0], MenuPacket.player_model[1],
-                                  LDataList[hub_new_level].area_index, -1, 1);
-            makeplayerlist_freeplay = 2;
-            NextArea_FreePlay = 1;
-            FreePlay = 1;
-            NewLData = &LDataList[hub_new_level];
-            FadeSys.fade = 1.0f;
-            FinishLoop_On = 0;
-            loadareacharacters_no_backdrop_reset = 1;
-            return;
+            if (bonusmodetime >= bonusmodeduration) {
+                MakeFreePlayModelList(MenuPacket.player_model[0], MenuPacket.player_model[1],
+                                      LDataList[hub_new_level].area_index, -1, 1);
+                makeplayerlist_freeplay = 2;
+                NextArea_FreePlay = 1;
+                FreePlay = 1;
+                NewLData = &LDataList[hub_new_level];
+                FadeSys.fade = 1.0f;
+                FinishLoop_On = 0;
+                loadareacharacters_no_backdrop_reset = 1;
+            }
+            break;
         case 4:
             bonusmodetime += FRAMETIME;
             if (bonusmodetime >= bonusmodeduration)
                 WipeBackToHub();
-            return;
-        case 0:
             break;
-        default:
-            return;
-    }
-
-    i32 confirm = 0, cancel = 0, up = 0, down = 0, left = 0, right = 0;
-    for (i32 i = 0; i < 2 && !confirm && !cancel; ++i) {
-        if (!MenuPacket.active_player[i])
-            continue;
-        const u32 pressed = GamePad[i].buttons_pressed;
-        if (pressed & GAMEPAD_MENUSELECT) {
-            confirm = 1;
-        } else if (pressed & GAMEPAD_MENUCANCEL) {
-            cancel = 1;
-        } else {
-            const u32 direction = pressed | GamePad[i].left_directions;
-            if (direction & GAMEPAD_DUP)
-                up = player_up[i] = 1;
-            else if (direction & GAMEPAD_DDOWN)
-                down = player_down[i] = 1;
-            else if (direction & GAMEPAD_DLEFT)
-                left = player_left[i] = 1;
-            else if (direction & GAMEPAD_DRIGHT)
-                right = player_right[i] = 1;
-        }
-    }
-
-    if (menu->input_activity) {
-        if (bonusmodearcade) {
-            const i32 item = menu->selected_item;
-            const u8 choices = reinterpret_cast<u8 *>(&ArcadeItem)[item * 8 + 5];
-            if (menu->left_pressed && choices >= 2)
-                right = 1;
-            if (menu->right_pressed && choices >= 2)
-                left = 1;
-            if (menu->confirm_pressed) {
-                if (choices == 1) {
-                    hub_bonusmode = item;
-                    confirm = 1;
-                } else if (item == hub_bonusmode) {
-                    right = 1;
-                } else {
-                    hub_bonusmode = item;
-                    menu->confirm_pressed = 0;
-                }
-            }
-        } else if (menu->confirm_pressed) {
-            hub_bonusmode = menu->selected_item;
-            confirm = 1;
-        }
-        if (menu->cancel_pressed)
-            cancel = 1;
-    }
-
-    if (player_up[0])
-        BlipU[0] = 0.1f;
-    if (player_down[0])
-        BlipD[0] = 0.1f;
-    if (player_left[0])
-        BlipL[0] = 0.1f;
-    if (player_right[0])
-        BlipR[0] = 0.1f;
-    if (player_up[1])
-        BlipU[1] = 0.1f;
-    if (player_down[1])
-        BlipD[1] = 0.1f;
-    if (player_left[1])
-        BlipL[1] = 0.1f;
-    if (player_right[1])
-        BlipR[1] = 0.1f;
-
-    if (bonusmodearcade) {
-        if (confirm) {
-            if (hub_bonusmode != 2)
-                return;
-            AREADATA *area = *ArcadeLevel[ArcadeItem.level].area;
-            if (area == NULL) {
-                GameAudio_PlaySfx(0x32, NULL, 0, 0);
-                return;
-            }
-            GameAudio_PlaySfx(0x30, NULL, 0, 0);
-            hub_freeplaysource = 1;
-            hub_new_level = area->levels[0];
-            Hub_InitFreePlaySelect(area->index, -1, -1);
-            NewMenu(17, -1, -1);
-            return;
-        }
-    } else if (confirm) {
-        GameAudio_PlaySfx(0x30, NULL, 0, 0);
-        if (hub_new_level == -1)
-            return;
-        const i8 area = LDataList[hub_new_level].area_index;
-        if (area == -1 || (ADataList[area].flags & 0x100) == 0)
-            return;
-        hub_freeplaysource = 1;
-        Hub_InitFreePlaySelect(area, -1, -1);
-        NewMenu(17, -1, -1);
-        return;
-    }
-
-    if (cancel) {
-        GameAudio_PlaySfx(0x31, NULL, 0, 0);
-        bonusmodemode = 4;
-        bonusmodetime = 0.0f;
-        bonusmodeduration = 0.6f;
-        return;
-    }
-
-    if (!bonusmodearcade) {
-        if (hub_bonusepisode == -1 || !up || hub_bonusmode <= 0)
-            return;
-        GameAudio_PlaySfx(0x2f, NULL, 0, 0);
-        --hub_bonusmode;
-        return;
-    }
-
-    if (up) {
-        if (hub_bonusmode <= 0)
-            return;
-        GameAudio_PlaySfx(0x2f, NULL, 0, 0);
-        --hub_bonusmode;
-        return;
-    }
-    if (down) {
-        if (hub_bonusmode >= 2)
-            return;
-        GameAudio_PlaySfx(0x2f, NULL, 0, 0);
-        ++hub_bonusmode;
-        return;
-    }
-    i8 *entries = reinterpret_cast<i8 *>(&ArcadeItem);
-    const i32 count = static_cast<u8>(entries[hub_bonusmode * 8 + 5]);
-    if (count > 1) {
-        if (!left) {
-            if (right) {
-                GameAudio_PlaySfx(0x2f, NULL, 0, 0);
-                if (++entries[hub_bonusmode * 8 + 4] >= count)
-                    entries[hub_bonusmode * 8 + 4] = 0;
-            }
-        } else {
-            GameAudio_PlaySfx(0x2f, NULL, 0, 0);
-            if (--entries[hub_bonusmode * 8 + 4] < 0)
-                entries[hub_bonusmode * 8 + 4] = count - 1;
-        }
     }
 }
 

@@ -988,78 +988,64 @@ static i32 GizForces_BoltHit(void *world_ptr, void *data, void *object_ptr, NUVE
                              float radius, NUVEC *minimum, NUVEC *maximum, BOLT *bolt, u32 hit_type,
                              unsigned char *hit_data) {
     GIZFORCESYS_s *force_sys = static_cast<GIZFORCESYS_s *>(data);
-    if (force_sys == NULL) {
-        return 0;
-    }
-    if (force_sys->hit_test_gizmo_count == 0) {
-        return 0;
-    }
     GameObject_s *object = static_cast<GameObject_s *>(object_ptr);
     GIZFORCE_s *nearest = NULL;
     f32 nearest_distance = 1000000000.0f;
-    i32 index = 0;
-    do {
-        GIZFORCE_s *force = static_cast<GIZFORCE_s *>(force_sys->hit_test_gizmos[index]->object);
-        if ((force->progress_flags & GIZFORCE_PROGRESS_VISIBLE) == 0)
-            continue;
-        if ((force->progress_flags & GIZFORCE_PROGRESS_ENABLED) == 0)
-            continue;
-        if ((force->state_flags & GIZFORCE_STATE_DESTROYED_OR_THROWN) != 0)
-            continue;
-        const NUVEC &position = force->position;
-        const f32 extent = force->radius;
-        if (position.x - extent > maximum->x || (minimum->x > position.x + extent) ||
-            position.z - extent > maximum->z || minimum->z > position.z + extent || position.y - extent > maximum->y ||
-            minimum->y > position.y + extent) {
-            continue;
-        }
-        i32 point = point_count - 1;
-        if (point < 0) {
-            continue;
-        }
-        do {
-            if (!SphereSphereOverlap(&force->position, force->radius, &points[point], radius)) {
+    if (force_sys != NULL) {
+        for (i32 index = 0; index < force_sys->hit_test_gizmo_count; ++index) {
+            GIZFORCE_s *force = static_cast<GIZFORCE_s *>(force_sys->hit_test_gizmos[index]->object);
+            if ((force->progress_flags & GIZFORCE_PROGRESS_VISIBLE) == 0 ||
+                (force->progress_flags & GIZFORCE_PROGRESS_ENABLED) == 0 ||
+                (force->state_flags & GIZFORCE_STATE_DESTROYED_OR_THROWN) != 0) {
                 continue;
             }
-            NUVEC *origin = object != NULL ? &object->apiobj.collision_position : &points[point];
-            f32 distance = NuVecDistSqr(origin, &force->position, NULL);
-            if (distance < nearest_distance) {
-                nearest_distance = distance;
-                nearest = force;
+            if (maximum->x < force->position.x - force->radius || minimum->x > force->radius + force->position.x ||
+                maximum->z < force->position.z - force->radius || minimum->z > force->radius + force->position.z ||
+                maximum->y < force->position.y - force->radius || minimum->y > force->radius + force->position.y) {
+                continue;
             }
-            break;
-        } while (--point >= 0);
-    } while (force_sys->hit_test_gizmo_count > ++index);
-    if (nearest == NULL) {
-        return 0;
-    }
-
-    i32 damage = -1;
-    if ((hit_type != 7) && hit_type != 2 && bolt != NULL) {
-        damage = BoltType_FindByID(bolt->type_id, WORLD)->field_3c;
-        if (Player_HasDoubleBoltDamage_FromBolt(bolt) != 0) {
-            damage *= 2;
+            for (i32 point = point_count - 1; point >= 0; --point) {
+                if (SphereSphereOverlap(&force->position, force->radius, &points[point], radius) != 0) {
+                    NUVEC *origin = object != NULL ? &object->apiobj.collision_position : &points[point];
+                    f32 distance = NuVecDistSqr(origin, &force->position, NULL);
+                    if (distance < nearest_distance) {
+                        nearest_distance = distance;
+                        nearest = force;
+                    }
+                    break;
+                }
+            }
         }
     }
-    // Retail recomputes the damage from the world-local bolt type, discarding the value above.
-    damage = BoltType_FindByID(bolt->type_id, static_cast<WORLDINFO_s *>(world_ptr))->field_3c;
-    i32 player_index = bolt->owner != NULL ? static_cast<i8>(bolt->owner->apiobj.field_0x27c) : -1;
-    if (GizForces_Hit(world_ptr, nearest, points, damage, player_index) != 0) {
-        if (object != NULL) {
-            NewRumble(object->pad_gamepad->pad, 0.4f, 0);
-            GameCam_HitJudder();
+    if (nearest != NULL) {
+        i32 damage = -1;
+        if (hit_type != 7 && hit_type != 2 && bolt != NULL) {
+            damage = BoltType_FindByID(bolt->type_id, WORLD)->field_3c;
+            if (Player_HasDoubleBoltDamage_FromBolt(bolt) != 0) {
+                damage *= 2;
+            }
         }
-    } else if (bolt != NULL) {
-        NUVEC direction;
-        NuVecSub(&direction, &nearest->position, &bolt->position);
-        NuVecNorm(&direction, &direction);
-        GameAudio_PlaySfx(0x29, &bolt->position, 0, 0);
-        Bolt_AddDeflectedBolt(bolt, &bolt->field_0xac, &direction, hit_data);
+        // Retail recomputes the damage from the world-local bolt type, discarding the value above.
+        damage = BoltType_FindByID(bolt->type_id, static_cast<WORLDINFO_s *>(world_ptr))->field_3c;
+        i32 player_index = bolt->owner != NULL ? static_cast<i8>(bolt->owner->apiobj.field_0x27c) : -1;
+        if (GizForces_Hit(world_ptr, nearest, points, damage, player_index) != 0) {
+            if (object != NULL) {
+                NewRumble(object->pad_gamepad->pad, 0.4f, 0);
+                GameCam_HitJudder();
+            }
+        } else {
+            NUVEC direction;
+            NuVecSub(&direction, &nearest->position, &bolt->position);
+            NuVecNorm(&direction, &direction);
+            GameAudio_PlaySfx(0x29, &bolt->position, 0, 0);
+            Bolt_AddDeflectedBolt(bolt, &bolt->field_0xac, &direction, hit_data);
+        }
+        if (BoltSys->stop_targeting != NULL) {
+            BoltSys->stop_targeting(object, points);
+        }
+        return 1;
     }
-    if (BoltSys->stop_targeting != NULL) {
-        BoltSys->stop_targeting(object, points);
-    }
-    return 1;
+    return 0;
 }
 
 static void *GizForces_AllocateProgressData(VARIPTR *buffer, VARIPTR *buffer_end) {
@@ -1300,35 +1286,30 @@ static i32 GizForces_Load(void *world_ptr, void *data) {
 
         if (version == 1) {
             EdFileReadNuVec(&unused_position);
-            force.force_strength = EdFileReadFloat();
-            force.interaction_radius = EdFileReadFloat();
+        }
+        force.force_strength = EdFileReadFloat();
+        if (version >= 8) {
+            force.force_range = EdFileReadFloat();
+        }
+        force.interaction_radius = EdFileReadFloat();
+        if (version == 1) {
             EdFileReadNuVec(&unused_position);
             EdFileReadShort();
-            force.config_flags = static_cast<u32>(EdFileReadInt()) | GIZFORCE_CONFIG_LEGACY_ENABLED;
-            force.group_index = static_cast<i8>(EdFileReadChar());
-            force.activation_mode = static_cast<u8>(EdFileReadChar());
+        }
+        force.config_flags = static_cast<u32>(EdFileReadInt());
+        if (version <= 12) {
+            force.config_flags |= GIZFORCE_CONFIG_LEGACY_ENABLED;
+        }
+        force.group_index = static_cast<i8>(EdFileReadChar());
+        if (version >= 11) {
+            force.collision_mask = static_cast<u8>(EdFileReadChar());
+            if (version == 11 && force.collision_mask != 0) {
+                force.collision_mask = static_cast<u8>(1u << (force.collision_mask - 1));
+            }
+        }
+        force.activation_mode = static_cast<u8>(EdFileReadChar());
+        if (version == 1) {
             EdFileReadChar();
-        } else {
-            force.force_strength = EdFileReadFloat();
-            if (version > 7) {
-                force.force_range = EdFileReadFloat();
-            }
-            force.interaction_radius = EdFileReadFloat();
-            force.config_flags = static_cast<u32>(EdFileReadInt());
-            if (version > 12) {
-                force.group_index = static_cast<i8>(EdFileReadChar());
-                force.collision_mask = static_cast<u8>(EdFileReadChar());
-            } else {
-                force.config_flags |= GIZFORCE_CONFIG_LEGACY_ENABLED;
-                force.group_index = static_cast<i8>(EdFileReadChar());
-                if (version > 10) {
-                    force.collision_mask = static_cast<u8>(EdFileReadChar());
-                    if (version == 11 && force.collision_mask != 0) {
-                        force.collision_mask = static_cast<u8>(1u << (force.collision_mask - 1));
-                    }
-                }
-            }
-            force.activation_mode = static_cast<u8>(EdFileReadChar());
         }
 
         GizmoFileReadGameAnimSet(force.anim_set, world, edgizforce_ReadAnimSetData, version,
@@ -1336,27 +1317,21 @@ static i32 GizForces_Load(void *world_ptr, void *data) {
         force.start_frame = EdFileReadFloat();
         force.end_frame = EdFileReadFloat();
 
-        if (version > 5) {
+        if (version >= 6) {
             force.effect_scale = EdFileReadFloat();
         }
-        if (version > 6) {
+        if (version >= 7) {
             force.horizontal_range = EdFileReadFloat();
         } else {
             force.horizontal_range = 1.0f;
         }
-        if (version > 2) {
+        if (version >= 3) {
             force.vertical_range = EdFileReadFloat();
         }
         force.blowup_type = -1;
 
-        if (version > 3) {
-            if (version == 4) {
-                force.blowup_type = EdFileReadShort();
-                force.pickup_count = EdFileReadShort();
-                force.pickup_rotation_x = EdFileReadShort();
-                force.pickup_rotation_y = EdFileReadShort();
-                EdFileReadNuVec(&force.effect_position);
-            } else {
+        if (version >= 4) {
+            if (version >= 5) {
                 const i32 name_length = static_cast<i8>(EdFileReadChar());
                 if (name_length != 0) {
                     EdFileRead(blowup_name, name_length);
@@ -1365,18 +1340,21 @@ static i32 GizForces_Load(void *world_ptr, void *data) {
                         force.runtime_flags |= GIZFORCE_RUNTIME_PENDING_BLOWUP_TYPE;
                     }
                 }
-                force.pickup_count = EdFileReadShort();
-                force.pickup_rotation_x = EdFileReadShort();
-                force.pickup_rotation_y = EdFileReadShort();
-                EdFileReadNuVec(&force.effect_position);
+            } else {
+                force.blowup_type = EdFileReadShort();
             }
+            force.pickup_count = EdFileReadShort();
+            force.pickup_rotation_x = EdFileReadShort();
+            force.pickup_rotation_y = EdFileReadShort();
+            EdFileReadNuVec(&force.effect_position);
         }
 
-        if (!(version > 9)) {
-            force.activation_radius =
-                world->area != NULL && (world->area->flags & AREAFLAG_VEHICLE_AREA) != 0 ? 12.0f : 1.75f;
-        } else {
+        if (version >= 10) {
             force.activation_radius = EdFileReadFloat();
+        } else if (world->area != NULL && (world->area->flags & AREAFLAG_VEHICLE_AREA) != 0) {
+            force.activation_radius = 12.0f;
+        } else {
+            force.activation_radius = 1.75f;
         }
 
         force.start_sfx_id = -1;

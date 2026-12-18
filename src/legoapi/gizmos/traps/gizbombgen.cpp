@@ -177,56 +177,36 @@ static void GizBombGens_Reset(GIZBOMBGENSYS *system) {
 
     const bool players_share_bomb =
         BombGenerator_PlayerBomb[0] != NULL && BombGenerator_PlayerBomb[0] == BombGenerator_PlayerBomb[1];
-    if (netclient == 0) {
-        if (Player[0] != NULL) {
-            if (BombGenerator_PlayerBomb[0] != NULL && Player[0]->cable != NULL && Player[0]->cable->target != NULL &&
-                (Player[0]->cable->target->id == id_DRAGBOMB)) {
-                KillGameObject(Player[0]->cable->target, 4, 0);
-                __builtin_memset(&Player[0]->cable, 0, sizeof(void *));
-            }
-
-            if (Player[0] != NULL && Player[0]->apiobj.player_controlled && BombGenerator_PlayerBomb[0] != NULL &&
-                (Player[0]->cable == NULL)) {
-                NUVEC bomb_position = {0.0f, 0.0f, -2.0f};
-                NuVecRotateY(&bomb_position, &bomb_position, Player[0]->apiobj.field_0x276);
-                NuVecAdd(&bomb_position, &bomb_position, &Player[0]->apiobj.collision_position);
-                GameObject_s *bomb = AddDynamicCreature(id_DRAGBOMB, &bomb_position, 0, const_cast<char *>("dragbomb"),
-                                                        NULL, NULL, 0, NULL, NULL, 0, 0);
-                if (bomb != NULL) {
-                    Player[0]->cable = CreateCable(Player[0], bomb, 0);
-                    if (Player[0]->cable != NULL) {
-                        Player[0]->cable->max_length = 1000000000.0f;
-                    }
-                }
-            }
+    for (i32 player_index = 0; player_index < 2; ++player_index) {
+        if (netclient != 0) {
+            break;
         }
-
-        if (netclient == 0 && Player[1] != NULL) {
-            if (BombGenerator_PlayerBomb[1] != NULL && Player[1]->cable != NULL && Player[1]->cable->target != NULL &&
-                (Player[1]->cable->target->id == id_DRAGBOMB)) {
-                KillGameObject(Player[1]->cable->target, 4, 0);
-                __builtin_memset(&Player[1]->cable, 0, sizeof(void *));
-            }
-
-            if (Player[1] != NULL && Player[1]->apiobj.player_controlled && BombGenerator_PlayerBomb[1] != NULL &&
-                (Player[1]->cable == NULL)) {
-                GameObject_s *bomb;
-                if (players_share_bomb && Player[0]->cable != NULL && Player[0]->cable->target != NULL &&
-                    Player[0]->cable->target->id == id_DRAGBOMB) {
-                    bomb = Player[0]->cable->target;
-                } else {
-                    NUVEC bomb_position = {0.0f, 0.0f, -2.0f};
-                    NuVecRotateY(&bomb_position, &bomb_position, Player[1]->apiobj.field_0x276);
-                    NuVecAdd(&bomb_position, &bomb_position, &Player[1]->apiobj.collision_position);
-                    bomb = AddDynamicCreature(id_DRAGBOMB, &bomb_position, 0, const_cast<char *>("dragbomb"), NULL,
-                                              NULL, 0, NULL, NULL, 0, 0);
-                }
-                if (bomb != NULL) {
-                    Player[1]->cable = CreateCable(Player[1], bomb, 0);
-                    if (Player[1]->cable != NULL) {
-                        Player[1]->cable->max_length = 1000000000.0f;
-                    }
-                }
+        GameObject_s *player = Player[player_index];
+        if (player != NULL && BombGenerator_PlayerBomb[player_index] != NULL && player->cable != NULL &&
+            player->cable->target != NULL && player->cable->target->id == id_DRAGBOMB) {
+            KillGameObject(player->cable->target, 4, 0);
+            Player[player_index]->cable = NULL;
+        }
+        player = Player[player_index];
+        if (player == NULL || !player->apiobj.player_controlled || BombGenerator_PlayerBomb[player_index] == NULL ||
+            player->cable != NULL) {
+            continue;
+        }
+        GameObject_s *bomb;
+        if (player_index != 0 && players_share_bomb && Player[0]->cable != NULL && Player[0]->cable->target != NULL &&
+            Player[0]->cable->target->id == id_DRAGBOMB) {
+            bomb = Player[0]->cable->target;
+        } else {
+            NUVEC bomb_position = {0.0f, 0.0f, -2.0f};
+            NuVecRotateY(&bomb_position, &bomb_position, Player[player_index]->apiobj.field_0x276);
+            NuVecAdd(&bomb_position, &bomb_position, &Player[player_index]->apiobj.collision_position);
+            bomb = AddDynamicCreature(id_DRAGBOMB, &bomb_position, 0, const_cast<char *>("dragbomb"), NULL, NULL, 0,
+                                      NULL, NULL, 0, 0);
+        }
+        if (bomb != NULL) {
+            Player[player_index]->cable = CreateCable(Player[player_index], bomb, 0);
+            if (Player[player_index]->cable != NULL) {
+                Player[player_index]->cable->max_length = 1000000000.0f;
             }
         }
     }
