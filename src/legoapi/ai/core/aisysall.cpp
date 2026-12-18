@@ -17031,6 +17031,7 @@ process_buttons:
         aieditorsettings.area_rotation = NuAngSub(aieditorsettings.area_rotation, step);
         goto apply_rotation;
     } else if (pad->digital_buttons & 0x4000 != 0) {
+        // ORIG_BUG: Precedence makes this test bit 0, not 0x4000; retail matches it.
         i32 path_angle = *reinterpret_cast<i32 *>(reinterpret_cast<u8 *>(aieditor) + 0x60);
         i32 difference = NuAngSub(aieditorsettings.area_rotation, path_angle);
         i32 remainder = difference % 0x4000;
