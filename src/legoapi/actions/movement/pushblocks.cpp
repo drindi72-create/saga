@@ -1349,7 +1349,7 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
         GizObstacles_AddTrigger(p->position);
         if ((p->runtime_flags_0c8 & 0x81) == 0x81)
             p->runtime_flags_0c8 &= 0x3f;
-        if ((i8)p->runtime_flags_0c8 < 0)
+        if (p->knocked)
             p->flag_0c8_6 = 1;
         if ((p->runtime_flags_0c9 & 1) || (p->flags_0cb & 2))
             continue;
@@ -1415,14 +1415,13 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
         }
         if (!(p->runtime_flags_0c8 & 0x40) && ((p->runtime_flags_0c8 & 3) == 2 || p->snap_origin.x != p->position->x ||
                                                p->snap_origin.z != p->position->z)) {
-            p->target_velocity.z = p->target_velocity.x = p->velocity.z = p->velocity.x = 0;
+            p->velocity.x = p->velocity.z = p->target_velocity.x = p->target_velocity.z = 0;
         }
         if (!(p->runtime_flags_0c8 & 0x49))
             continue;
         if (p->runtime_flags_0c8 & 0x41) {
             i32 surface = p->terrain_info[0];
-            bool same = p->terrain_info[1] == surface && p->terrain_info[2] == surface && p->terrain_info[3] == surface;
-            if (same) {
+            if (p->terrain_info[1] == surface && p->terrain_info[2] == surface && p->terrain_info[3] == surface) {
                 if ((u32)surface <= 31 && (TerSurface[surface].flags & 0x20000))
                     p->runtime_flags_0c8 |= 0x40;
                 else
@@ -1439,28 +1438,31 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
                     p->velocity.x = p->target_velocity.x = 0;
                     p->target_velocity.z = z * FRAMETIME;
                 }
-            } else if (same) {
-                p->target_velocity.x *= TerSurface[surface].movement_scale;
-                p->target_velocity.z *= TerSurface[surface].movement_scale;
+            } else if (p->terrain_info[0] == p->terrain_info[1] && p->terrain_info[0] == p->terrain_info[2] &&
+                       p->terrain_info[0] == p->terrain_info[3]) {
+                f32 scale = TerSurface[p->terrain_info[0]].movement_scale;
+                p->target_velocity.x *= scale;
+                p->target_velocity.z *= scale;
             } else
-                p->target_velocity.x = p->velocity.x = p->target_velocity.z = p->velocity.z = 0;
+                p->velocity.z = p->target_velocity.z = p->velocity.x = p->target_velocity.x = 0;
             p->velocity.x = SeekValF(p->velocity.x, p->target_velocity.x, 1.0f);
             p->velocity.z = SeekValF(p->velocity.z, p->target_velocity.z, 1.0f);
             if (p->velocity.x == 0) {
                 if (fabsf(p->velocity.z) <= 0.0001f) {
+                    p->target_velocity.z = p->velocity.z = 0;
                     p->runtime_flags_0c8 &= 0x3f;
-                    p->velocity.z = p->target_velocity.z = 0;
                 }
             } else {
                 if (fabsf(p->velocity.x) <= 0.0001f) {
+                    p->target_velocity.x = p->velocity.x = 0;
                     p->runtime_flags_0c8 &= 0x3f;
-                    p->velocity.x = p->target_velocity.x = 0;
                 }
             }
         }
         if (p->runtime_flags_0c8 & 8) {
+            p->target_velocity.x = 0;
             p->target_velocity.y = 10.0f * FRAMETIME;
-            p->target_velocity.x = p->target_velocity.z = p->velocity.x = 0;
+            p->velocity.x = p->target_velocity.z = 0;
             p->velocity.y = SeekValF(p->velocity.y, p->target_velocity.y, 1.0f);
             p->velocity.z = 0;
         } else
@@ -1481,20 +1483,19 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
         f32 left = fabsf(p->bounds_min.x) - 0.006f, right = fabsf(p->bounds_max.x) - 0.006f;
         f32 back = fabsf(p->bounds_min.z) - 0.006f, front = fabsf(p->bounds_max.z) - 0.006f;
         NUVEC corners[4];
-        corners[0] = *p->position;
-        corners[1] = corners[0];
-        corners[2] = corners[0];
-        corners[0].y = (corners[0].y - fabsf(p->bounds_min.y) + 0.001f) + 0.025f;
-        corners[1].y = corners[2].y = corners[0].y;
-        corners[3].x = corners[0].x - left;
-        corners[3].y = corners[0].y;
-        corners[3].z = corners[0].z + front;
+        corners[1] = corners[2] = corners[3] = corners[0] = *p->position;
+        corners[0].y = (corners[0].y - fabsf(p->bounds_min.y)) + 0.001f;
+        corners[1].y = corners[2].y = corners[3].y = corners[0].y;
+        for (i32 i = 0; i < 4; ++i)
+            corners[i].y += 0.025f;
         corners[0].x -= left;
         corners[0].z -= back;
         corners[1].x += right;
         corners[1].z -= back;
         corners[2].x += right;
         corners[2].z += front;
+        corners[3].x -= left;
+        corners[3].z += front;
         if (p->ground_height > corners[0].y) {
             for (i32 i = 0; i < 4; ++i)
                 corners[i].y = p->ground_height + 0.25f;
@@ -1543,33 +1544,39 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
             p->moving = 0;
         }
         i32 safe = 0;
-        for (i32 i = 0; i < 4; ++i)
+        for (i32 i = 0; i < 4; ++i) {
             if (p->extra_terrain_info[i] == 8)
                 ++safe;
             else
                 safe += p->terrain_info[i] == 14;
-        bool reset = safe != 4;
-        if (world->current_level == HOTHESCAPEB_LDATA && NuVecXZDistSqr(p->position, &hothbtestpos, NULL) < 1.0f) {
-            if (!(corners[0].z < 13.2f && !(corners[1].z >= 13.2f) && !(corners[2].z >= 13.2f) &&
-                  !(corners[3].z >= 13.2f)))
-                reset = true;
         }
-        if (reset)
-            p->runtime_flags_0c9 |= 4;
+        if ((world->current_level == HOTHESCAPEB_LDATA && NuVecXZDistSqr(pos, &hothbtestpos, NULL) < 1.0f &&
+             (corners[0].z >= 13.2f || corners[1].z >= 13.2f || corners[2].z >= 13.2f || corners[3].z >= 13.2f)) ||
+            safe != 4)
+            p->flag_0c9_2 = 1;
     }
     for (i32 index = 0; index < world->push_block_count; ++index) {
         pushblock_s *p = &world->push_blocks[index];
         if (!(p->flags_0ca & 4) || (p->runtime_flags_0c9 & 1) || (p->flags_0cb & 2))
             continue;
-        if (!(p->runtime_flags_0c9 & 4) && (p->runtime_flags_0c8 & 1))
+        if (!p->flag_0c9_2 && (p->runtime_flags_0c8 & 1))
             GameAudio_PlaySfx(72, p->position, GameAudio_GetPlrSfxBits(p->pushing_object), 0);
-        if (p->runtime_flags_0c9 & 0xc) {
+        if (!p->flag_0c9_2 && !p->flag_0c9_3) {
+            if (p->runtime_flags_0c8 & 1) {
+                if ((p->runtime_flags_0c8 & 3) == 1 && p->pushing_object)
+                    GameAudio_PlaySfx(71, &p->pushing_object->apiobj.collision_position,
+                                      GameAudio_GetPlrSfxBits(p->pushing_object), 0);
+                if (LEGOHINT_PUSHBLOCKS != -1 && p->pushing_object && (p->pushing_object->apiobj.flags_low & 0x81) == 0x81)
+                    Hint_SetComplete(LEGOHINT_PUSHBLOCKS);
+            }
+        } else {
+            NUVEC *position = p->position;
             if (p->flag_0c9_2) {
-                p->position->x = p->snap_origin.x;
-                p->position->z = p->snap_origin.z;
-                p->target_velocity.x = p->target_velocity.z = p->velocity.x = p->velocity.z = 0;
+                position->x = p->snap_origin.x;
+                position->z = p->snap_origin.z;
                 memcpy(p->extra_terrain_info, &p->previous_extra_terrain_info, 4);
                 p->runtime_flags_0c8 &= 0x3f;
+                p->velocity.z = p->velocity.x = p->target_velocity.z = p->target_velocity.x = 0;
                 NuSpecialUpdate(&p->special);
                 for (i32 i = 0; i < p->end_position_count; ++i)
                     if (NuSpecialExistsFn(&p->end_position_specials[i])) {
@@ -1583,21 +1590,17 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
                 p->runtime_flags_0c8 &= ~1;
                 p->runtime_flags_0c9 &= ~4;
             }
-            if (p->runtime_flags_0c9 & 8) {
-                p->ground_height = p->settled_height;
-                p->position->y = p->settled_height - p->bounds_min.y;
-                p->target_velocity.y = p->velocity.y = 0;
-                p->runtime_flags_0c8 &= ~8;
-                p->runtime_flags_0c9 &= ~8;
-                p->ground_offset = (p->position->y + p->bounds_min.y) - p->settled_height;
+            if (p->flag_0c9_3) {
+                p->velocity.y = p->target_velocity.y = 0;
+                p->moving = 0;
+                p->flag_0c9_3 = 0;
+                f32 settled = p->settled_height;
+                p->ground_height = settled;
+                f32 settled_y = settled - p->bounds_min.y;
+                position->y = settled_y;
+                p->ground_offset = (settled_y + p->bounds_min.y) - settled;
                 NuSpecialUpdate(&p->special);
             }
-        } else if (p->runtime_flags_0c8 & 1) {
-            if ((p->runtime_flags_0c8 & 3) == 1 && p->pushing_object)
-                GameAudio_PlaySfx(71, &p->pushing_object->apiobj.collision_position,
-                                  GameAudio_GetPlrSfxBits(p->pushing_object), 0);
-            if (LEGOHINT_PUSHBLOCKS != -1 && p->pushing_object && (p->pushing_object->apiobj.flags_low & 0x81) == 0x81)
-                Hint_SetComplete(LEGOHINT_PUSHBLOCKS);
         }
     }
     for (i32 index = 0; index < world->push_block_count; ++index) {
