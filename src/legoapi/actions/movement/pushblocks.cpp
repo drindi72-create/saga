@@ -1338,8 +1338,8 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
     WORLDINFO *world = static_cast<WORLDINFO *>(world_ptr);
     if (!world || !world->push_block_count || !world->push_blocks)
         return;
-    snap_time = 0.25f;
     i32 target_seen = 0;
+    snap_time = 0.25f;
     for (i32 index = 0; index < world->push_block_count; ++index) {
         pushblock_s *p = &world->push_blocks[index];
         u8 visible = NuSpecialGetVisibilityFn(&p->special) & 1;
@@ -1358,15 +1358,15 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
                 if (p->snap_timer <= snap_time) {
                     f32 fraction = NU_SIN_LUT((i32)((p->snap_timer / snap_time) * 16384.0f + 49152.0f + 16384.0f));
                     i32 ix = (p->packed_state_flags >> 15) & 7;
-                    p->position->x = p->snap_origin.x + (p->snap_positions[ix].x - p->snap_origin.x) * fraction;
                     p->position->y = p->snap_origin.y + (p->snap_positions[ix].y - p->snap_origin.y) * fraction;
+                    p->position->x = p->snap_origin.x + (p->snap_positions[ix].x - p->snap_origin.x) * fraction;
                     p->position->z = p->snap_origin.z + (p->snap_positions[ix].z - p->snap_origin.z) * fraction;
                     NuSpecialUpdate(&p->special);
                     for (i32 i = 0; i < p->end_position_count; ++i) {
                         NUMTX *m = NuSpecialGetInstanceMtx(&p->end_position_specials[i]);
                         NUVEC *target = &p->snap_positions[(p->packed_state_flags >> 15) & 7];
-                        m->m32 = p->end_position_origins[i].z + (target->z - p->end_position_origins[i].z) * fraction;
                         m->m30 = p->end_position_origins[i].x + (target->x - p->end_position_origins[i].x) * fraction;
+                        m->m32 = p->end_position_origins[i].z + (target->z - p->end_position_origins[i].z) * fraction;
                         NuSpecialUpdate(&p->end_position_specials[i]);
                     }
                     p->snap_timer += FRAMETIME;
@@ -1394,13 +1394,13 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
                     p->runtime_flags_0c9 |= 2;
                     if (p->flags_0cb & 0x20)
                         p->flags_0cb |= 0x10;
-                    p->snap_origin.x = p->position->x;
                     p->snap_origin.z = p->position->z;
+                    p->snap_origin.x = p->position->x;
                     for (i32 j = 0; j < p->end_position_count; ++j)
                         p->end_position_origins[j] = *NuSpecialGetDrawPos(&p->end_position_specials[j]);
                     p->snap_index = i;
-                    p->snap_timer = FRAMETIME;
                     target_seen = 1;
+                    p->snap_timer = FRAMETIME;
                     break;
                 }
                 if (!target_seen) {
@@ -1429,14 +1429,14 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
             }
             if (p->pushing_object) {
                 if (!(p->runtime_flags_0c8 & 0x40))
-                    p->target_velocity.z = p->target_velocity.x = 0;
+                    p->target_velocity.x = p->target_velocity.z = 0;
                 f32 x = p->pushing_object->target_velocity.x, z = p->pushing_object->target_velocity.z;
                 if (fabsf(x) > fabsf(z)) {
                     p->velocity.z = p->target_velocity.z = 0;
                     p->target_velocity.x = x * FRAMETIME;
                 } else {
+                    p->target_velocity.z = FRAMETIME * z;
                     p->velocity.x = p->target_velocity.x = 0;
-                    p->target_velocity.z = z * FRAMETIME;
                 }
             } else if (p->terrain_info[0] == p->terrain_info[1] && p->terrain_info[0] == p->terrain_info[2] &&
                        p->terrain_info[0] == p->terrain_info[3]) {
@@ -1444,24 +1444,24 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
                 p->target_velocity.x *= scale;
                 p->target_velocity.z *= scale;
             } else
-                p->velocity.z = p->target_velocity.z = p->velocity.x = p->target_velocity.x = 0;
+                p->velocity.x = p->target_velocity.x = p->velocity.z = p->target_velocity.z = 0;
             p->velocity.x = SeekValF(p->velocity.x, p->target_velocity.x, 1.0f);
             p->velocity.z = SeekValF(p->velocity.z, p->target_velocity.z, 1.0f);
             if (p->velocity.x == 0) {
                 if (fabsf(p->velocity.z) <= 0.0001f) {
-                    p->target_velocity.z = p->velocity.z = 0;
                     p->runtime_flags_0c8 &= 0x3f;
+                    p->target_velocity.z = p->velocity.z = 0;
                 }
             } else {
                 if (fabsf(p->velocity.x) <= 0.0001f) {
-                    p->target_velocity.x = p->velocity.x = 0;
                     p->runtime_flags_0c8 &= 0x3f;
+                    p->target_velocity.x = p->velocity.x = 0;
                 }
             }
         }
         if (p->runtime_flags_0c8 & 8) {
+            p->target_velocity.y = FRAMETIME * 10.0f;
             p->target_velocity.x = 0;
-            p->target_velocity.y = 10.0f * FRAMETIME;
             p->velocity.x = p->target_velocity.z = 0;
             p->velocity.y = SeekValF(p->velocity.y, p->target_velocity.y, 1.0f);
             p->velocity.z = 0;
@@ -1490,11 +1490,11 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
             corners[i].y += 0.025f;
         corners[0].x -= left;
         corners[0].z -= back;
+        corners[3].x -= left;
         corners[1].x += right;
         corners[1].z -= back;
-        corners[2].x += right;
         corners[2].z += front;
-        corners[3].x -= left;
+        corners[2].x += right;
         corners[3].z += front;
         if (p->ground_height > corners[0].y) {
             for (i32 i = 0; i < 4; ++i)
@@ -1527,21 +1527,21 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
              heights[2] > p->ground_height + 0.01f && heights[3] > p->ground_height + 0.01f)) {
             f32 height = ((heights[0] + heights[1]) + heights[2] + heights[3]) * 0.25f + 0.01f;
             f32 offset = (pos->y + p->bounds_min.y) - height;
-            p->moving = 1;
             p->ground_height = height;
             p->ground_offset = offset;
+            p->moving = 1;
         }
         if (p->supporting_block) {
             f32 y = pos->y;
-            p->ground_height = y + p->supporting_block->bounds_max.y;
-            p->ground_offset = (y + p->bounds_min.y) - p->ground_height;
+            p->ground_height = p->supporting_block->bounds_max.y + y;
+            p->ground_offset = (p->bounds_min.y + y) - p->ground_height;
         }
         if (p->ground_offset > 0.01f)
             p->moving = 1;
         else if (p->moving) {
-            p->flag_0c9_3 = 1;
-            p->settled_height = p->ground_height;
             p->moving = 0;
+            p->settled_height = p->ground_height;
+            p->flag_0c9_3 = 1;
         }
         i32 safe = 0;
         for (i32 i = 0; i < 4; ++i) {
@@ -1575,8 +1575,8 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
                 position->x = p->snap_origin.x;
                 position->z = p->snap_origin.z;
                 memcpy(p->extra_terrain_info, &p->previous_extra_terrain_info, 4);
-                p->runtime_flags_0c8 &= 0x3f;
                 p->velocity.z = p->velocity.x = p->target_velocity.z = p->target_velocity.x = 0;
+                p->runtime_flags_0c8 &= 0x3f;
                 NuSpecialUpdate(&p->special);
                 for (i32 i = 0; i < p->end_position_count; ++i)
                     if (NuSpecialExistsFn(&p->end_position_specials[i])) {
@@ -1587,18 +1587,18 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
                             NuSpecialUpdate(&p->end_position_specials[i]);
                         }
                     }
-                p->runtime_flags_0c8 &= ~1;
                 p->runtime_flags_0c9 &= ~4;
+                p->runtime_flags_0c8 &= ~1;
             }
             if (p->flag_0c9_3) {
-                p->velocity.y = p->target_velocity.y = 0;
-                p->moving = 0;
                 p->flag_0c9_3 = 0;
+                p->moving = 0;
+                p->target_velocity.y = p->velocity.y = 0;
                 f32 settled = p->settled_height;
                 p->ground_height = settled;
                 f32 settled_y = settled - p->bounds_min.y;
                 position->y = settled_y;
-                p->ground_offset = (settled_y + p->bounds_min.y) - settled;
+                p->ground_offset = (p->bounds_min.y + settled_y) - settled;
                 NuSpecialUpdate(&p->special);
             }
         }
