@@ -1559,7 +1559,7 @@ void UpdatePushBlocks(void *world_ptr, void *, float) {
         pushblock_s *p = &world->push_blocks[index];
         if (!(p->flags_0ca & 4) || (p->runtime_flags_0c9 & 1) || (p->flags_0cb & 2))
             continue;
-        if (!p->flag_0c9_2 && (p->runtime_flags_0c8 & 1))
+        if (!p->flag_0c9_2 && p->pushed > 0)
             GameAudio_PlaySfx(72, p->position, GameAudio_GetPlrSfxBits(p->pushing_object), 0);
         if (!p->flag_0c9_2 && !p->flag_0c9_3) {
             if (p->runtime_flags_0c8 & 1) {
